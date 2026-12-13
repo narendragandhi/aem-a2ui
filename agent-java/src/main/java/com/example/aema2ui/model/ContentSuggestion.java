@@ -1,6 +1,8 @@
 package com.example.aema2ui.model;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,6 +17,11 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ContentSuggestion {
+
+    // Only server code can populate this; LLM/client JSON cannot forge a review.
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private ContentReview review;
 
     @JsonPropertyDescription("Unique identifier for this suggestion")
     private String id;

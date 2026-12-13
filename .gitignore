@@ -67,6 +67,8 @@ npm-debug.log*
 *.min.css
 
 # Playwright
+.playwright-cli/
+client/dist-app/
 playwright-report/
 test-results/
 tests/.cache/

@@ -77,7 +77,7 @@ For deterministic demo content (useful for screenshots and visual tests), open:
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/stream/generate` | GET/POST | Basic SSE streaming with text events |
-| `/stream/advanced` | GET/POST | Full AG-UI with all 17 event types + AEM DAM |
+| `/stream/advanced` | GET/POST | AG-UI stream with real AEM DAM search + HITL (emitted subset of the 17-type event model) |
 | `/stream/raw` | GET | Raw LLM token streaming |
 | `/stream/health` | GET | Protocol health with all supported events |
 | `/stream/governance` | GET | Governance streaming with CUSTOM_EVENT + HITL |

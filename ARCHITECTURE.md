@@ -1,5 +1,54 @@
 # AEM A2UI Architecture: A Modern Approach to Content Authoring
 
+## Jev and Embabel review integration
+
+The active Java suggestion path is `POST /tasks` → `ContentSuggestionService` →
+`LlmService` (or templates) → `JevReviewAgent.review` → suggestion artifact and
+A2UI form. Regeneration through `POST /actions/regenerate` uses the same path.
+
+`JevReviewAgent` is a Spring-managed Embabel agent with an `@Action` accepting
+`ContentSuggestion` and an `@AchievesGoal` returning the distinct `ContentReview`
+domain type. This makes typed judgment available to Embabel without registering
+Jev as a chat/text model. The existing application directly invokes this bounded
+action; full GOAP generation remains bypassed as documented in `CLAUDE.md`.
+This change does not claim to fix or validate that older planner invocation path.
+
+| Layer | Responsibility |
+|---|---|
+| Existing generation | OpenAI/Anthropic/Ollama or templates produce draft copy |
+| `JevReviewAgent` | Captures active brand configuration and runs existing deterministic validation |
+| `JevDecisionService` | Projects draft/brand state, asks three typed questions and chooses an advisory route |
+| `JevClient` | Fixed HTTPS endpoint, Bearer authentication, 20-second timeout and local response validation |
+| `ContentReview` | Typed status, route, reason, model, probabilities, confidence, usage and brand-check evidence |
+| Existing A2UI builder | Adds a plain review summary and route; artifact carries full structured assessment |
+
+The initial wire contract and thresholds come from the separate
+`aem-cost-optimization` Jev lab. This application has its own policy version,
+`a2ui-jev-review-1`, because real drafts use active brand rules instead of synthetic
+page style/legal metadata. It has no runtime dependency on the lab's fixtures or
+rule engine. JDK HttpClient and the installed Jackson/Spring dependencies suffice.
+
+Deterministic errors return `BLOCKED` before spending on a model call. Missing
+context, warnings, low confidence, invalid responses and provider outages cannot
+yield a standard-review recommendation. A confident legal category recommends
+specialist review. Routes do not execute workflow steps, approve, apply or publish
+content. Existing server-side brand validation on apply remains in place.
+
+The application sends only selected draft text and brand voice/messaging/examples.
+It excludes asset URLs, IDs, prior review results and generated SEO scores. Review
+metadata is JSON read-only, so neither an LLM response nor a submitted draft can
+populate it. Keys, provider bodies and exception details are not logged by the
+adapter. The endpoint is fixed to TypeSafe HTTPS, with no redirect following or
+automatic retries. `JEV_ENABLED=false` preserves the previous response shape and
+makes no provider calls.
+
+This milestone covers the non-streaming task/regeneration path. Existing SSE,
+demo and bulk flows do not invoke Jev. Assessments refer to the generated draft;
+editing content invalidates their relevance. Existing authentication and rate-limit
+controls apply to `/tasks`; there is no new public endpoint. See the
+[specification](docs/JEV-INTEGRATION.md) for enabling, verification and remaining
+live-evaluation work.
+
 ## The Problem: CMS Authoring at Scale
 
 ### Enterprise Content Challenges

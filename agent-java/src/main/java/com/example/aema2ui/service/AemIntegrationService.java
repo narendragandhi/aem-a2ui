@@ -117,7 +117,7 @@ public class AemIntegrationService {
             if (mimeType != null && !mimeType.isEmpty()) {
                 queryPath.append("&property=jcr:content/metadata/dc:format");
                 queryPath.append("&property.operation=like");
-                queryPath.append("&property.value=").append(urlEncode(mimeType)).append("%");
+                queryPath.append("&property.value=").append(urlEncode(mimeType + "%"));
             }
 
             JsonNode response = aemHttpClient.get(queryPath.toString());

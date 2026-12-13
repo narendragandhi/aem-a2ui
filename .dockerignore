@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!client/
+!client/package.json
+!client/src/
+!client/index.html
+!client/public/
+!client/tsconfig.json
+!client/vite.config.ts
+!client/nginx.conf

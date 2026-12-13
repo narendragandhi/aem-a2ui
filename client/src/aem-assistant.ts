@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { Task } from '@lit/task';
+import { suggestionSurface } from './components/suggestion-surface.js';
 import brandConfig from './data/brand-config.json';
 import './spectrum-imports.js';
 
@@ -203,47 +203,23 @@ export class AemAssistant extends LitElement {
 
   @state() private demoModeEnabled = false;
 
-  private _generationTask = new Task(this, {
-    task: async ([prompt], { signal }) => {
-      if (!prompt.trim()) {
-        return [];
-      }
+  @state() private surface?: ReturnType<typeof suggestionSurface>;
 
-      const response = await fetch(`${this.agentUrl}/tasks`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          message: {
-            role: 'user',
-            parts: [{ text: prompt }],
-          },
-        }),
-        signal,
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      const suggestions = this.parseAgentResponse(data);
-
-      if (suggestions.length === 0) {
-        throw new Error('No suggestions generated. Try a different prompt.');
-      } else {
-        this.suggestions = suggestions;
-        this.selectedSuggestion = suggestions[0];
-        this.appliedContent = suggestions[0];
-        HistoryService.addSuggestion(suggestions[0]);
-        this.history = HistoryService.getHistory();
-        return suggestions;
-      }
-    },
-    args: () => [this.prompt],
-  });
+  private applySurfaceEdits(event: CustomEvent<Partial<ContentSuggestion>>) {
+    const original = this.suggestions[0];
+    if (!original || original !== this.selectedSuggestion) return;
+    const updated = { ...original, ...event.detail };
+    if (Object.keys(event.detail).length) {
+      // The assessment belongs to the original draft.
+      Reflect.deleteProperty(updated, 'review');
+      Object.assign(updated, this.generateSeoSuggestions(updated));
+    }
+    this.surface = undefined;
+    this.suggestions = [updated, ...this.suggestions.slice(1)];
+    HistoryService.addSuggestion(updated);
+    this.history = HistoryService.getHistory();
+    this.handleSuggestionApplied(new CustomEvent('suggestion-applied', { detail: { suggestion: updated } }));
+  }
 
   static styles = css`
     :host {
@@ -833,6 +809,14 @@ export class AemAssistant extends LitElement {
                 this.loading
                   ? html` <content-skeleton type="suggestions"></content-skeleton> `
                   : html`
+                      ${this.surface && this.selectedSuggestion && this.selectedSuggestion === this.suggestions[0]
+                        ? html`<suggestion-surface
+                            .surface=${this.surface}
+                            .imageUrl=${this.selectedSuggestion.imageUrl}
+                            @apply-edits=${this.applySurfaceEdits}
+                            @regenerate=${this.generateContent}
+                          ></suggestion-surface>`
+                        : ''}
                       <assistant-suggestions
                         .suggestions=${this.suggestions}
                         .selectedSuggestion=${this.selectedSuggestion}
@@ -1311,6 +1295,8 @@ export class AemAssistant extends LitElement {
     if (agent) {
       this.selectedAgent = agent;
       this.agentUrl = agent.url;
+      api.setBaseUrl(agent.url);
+      this.surface = undefined;
       this.suggestions = [];
       this.selectedSuggestion = null;
       this.appliedContent = null;
@@ -1479,7 +1465,10 @@ export class AemAssistant extends LitElement {
   }
 
   private async generateContent() {
-    if (!this.prompt.trim()) return;
+    if (this.loading || !this.prompt.trim()) return;
+    this.surface = undefined;
+    const prompt = this.prompt;
+    const agent = this.selectedAgent;
 
     this.loading = true;
     this.appError = null;
@@ -1489,8 +1478,9 @@ export class AemAssistant extends LitElement {
     contentLogger.info(`Generating content for: "${this.prompt.substring(0, 50)}..."`);
 
     try {
-      const data = await withRetry(() => api.generateContent(this.prompt), { maxRetries: 2, delay: 1000 });
+      const data = await withRetry(() => api.generateContent(prompt), { maxRetries: 2, delay: 1000 });
 
+      if (agent !== this.selectedAgent) return;
       contentLogger.debug('Agent response received', data);
 
       // Parse the response to extract content suggestions
@@ -1506,6 +1496,7 @@ export class AemAssistant extends LitElement {
         };
       } else {
         this.suggestions = suggestions;
+        this.surface = suggestionSurface(data.messages);
         // Auto-select and apply the first suggestion
         this.selectedSuggestion = suggestions[0];
         this.appliedContent = suggestions[0];
@@ -1548,8 +1539,8 @@ export class AemAssistant extends LitElement {
                 const parsed = typeof part.data === 'string' ? JSON.parse(part.data) : part.data;
                 if (parsed.title) {
                   suggestions.push({
-                    id: `suggestion-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
                     ...parsed,
+                    id: parsed.id || `suggestion-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
                   });
                 }
               } catch (e) {
@@ -1559,13 +1550,6 @@ export class AemAssistant extends LitElement {
           }
         }
       }
-    }
-
-    // If no suggestions found, create a mock for demo purposes
-    if (suggestions.length === 0 && data.messages) {
-      suggestions.push(this.createMockSuggestion('1'));
-      suggestions.push(this.createMockSuggestion('2'));
-      suggestions.push(this.createMockSuggestion('3'));
     }
 
     // Override componentType with user's selection from wizard if available
@@ -1580,7 +1564,7 @@ export class AemAssistant extends LitElement {
           suggestion.imageUrl = this.wizardSelectedAsset.url;
           suggestion.selectedAssetId = this.wizardSelectedAsset.id;
           suggestion.visualScore = this.wizardSelectedAsset.brandAligned ? 10 : 5;
-        } else {
+        } else if (!suggestion.imageUrl) {
           const { url, score: visualScore } = this.getBrandAlignedImage(normalizedType);
           suggestion.imageUrl = url;
           suggestion.visualScore = visualScore;
@@ -1912,7 +1896,8 @@ export class AemAssistant extends LitElement {
   }
 
   private handleVersionRestored(e: CustomEvent) {
-    this.appliedContent = e.detail.content;
+    const restored = e.detail.content;
+    this.appliedContent = { ...restored, ...this.generateSeoSuggestions(restored) };
     logger.info('Version restored', 'Content', { contentId: this.appliedContent?.id });
   }
 

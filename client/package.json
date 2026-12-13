@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:app": "vite build --mode app",
     "preview": "vite preview",
     "test": "web-test-runner",
     "test:visual": "playwright test",
@@ -17,8 +18,6 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
-    "@a2ui/lit": "^0.10.2",
-    "@lit/task": "^1.0.3",
     "@spectrum-web-components/action-button": "^1.12.2",
     "@spectrum-web-components/action-group": "^1.12.2",
     "@spectrum-web-components/button": "^1.12.2",

@@ -1,21 +1,49 @@
 # AEM A2UI
 
-An AI-powered content assistant for Adobe Experience Manager (AEM) that demonstrates the power of a "Brand-Aware AI" to generate on-brand content with real-time streaming using the full AG-UI protocol.
+An AI-powered content assistant for Adobe Experience Manager (AEM) that demonstrates the power of a "Brand-Aware AI" to generate on-brand content with real-time streaming over an AG-UI event stream.
 
 ## Project Overview
 
 This project is a sophisticated prototype of an AI-powered authoring assistant for Adobe Experience Manager (AEM). It showcases a "Brand-Aware AI" capable of generating content that strictly adheres to predefined brand guidelines.
 
+### Implementation status (verified 2026-12-13)
+
+- Java agent: 92/92 tests pass; starts on port 10003.
+- AEM SDK: connected to local Author (`/aem/health` = `CONNECTED`); `/dam/search` returns real assets.
+- Streaming: `/stream/advanced` emits lifecycle, text, tool-call, state, custom and HITL events, ending in `RUN_FINISHED`.
+- Generation: direct LLM HTTP (OpenAI/Anthropic/Ollama) with deterministic brand-template fallback. Embabel is used only for the optional Jev review action, not the main generation path.
+- DAM tool calls in the advanced stream use the real AEM QueryBuilder when connected and the mock list otherwise; the result reports `source: aem|mock`.
+- A2UI: the Lit client renders the first Java `/tasks` suggestion as an editable form. Apply updates the preview and records a version. Try Again requests a new draft. Other variations use suggestion cards.
+- Universal Editor extension: builds locally; not deployed (requires Adobe Developer Console credentials).
+
 **Core Technologies:**
 
-- **A2UI Protocol v0.8:** Google's Agent-to-User Interface protocol for generating rich, interactive UIs.
-- **AG-UI Protocol v2.0:** Full implementation with all 17 event types for real-time streaming.
-- **Embabel Agent Framework:** A powerful AI agent framework for the JVM.
-- **Multi-LLM Support:** Integrates with OpenAI, Anthropic, and Ollama (for local development).
+- **A2UI Protocol v0.8:** Google's Agent-to-User Interface message format (the client supports the suggestion form subset).
+- **AG-UI Protocol v2.0:** Streaming event model with all 17 event types defined; the advanced stream emits the subset it needs.
+- **Generation:** Direct LLM HTTP via OpenAI, Anthropic, or Ollama, with deterministic brand-template fallback.
+- **Embabel Agent Framework:** Used for the optional Jev review action, disabled by default.
+- **Multi-LLM Support:** OpenAI, Anthropic, and Ollama (for local development).
 - **Adobe Spectrum:** Adobe's official design system for a professional and intuitive UI.
-- **Real AEM SDK Integration:** Live connection to AEM Author with DAM search, content creation, and workflow support.
+- **Real AEM SDK Integration:** Live connection to AEM Author with DAM search, content creation, and workflow submission.
 
 ## Understanding A2UI vs AG-UI
+
+### Optional Jev content review
+
+The Java backend includes `JevReviewAgent`, an Embabel `@Action` that assesses
+generated drafts using TypeSafe's typed Choice, Score and Noul questions. The
+active `/tasks` and regeneration paths invoke it directly after draft generation.
+Deterministic brand checks run first; the resulting review route is advisory.
+
+It is disabled by default. Set `JEV_ENABLED=true` and `TYPESAFE_API_KEY` to enable
+live calls; `TYPESAFE_MODEL` defaults to `jev-1.13.0`. These settings are independent
+of the generative LLM provider, so enabling Jev also reviews template-generated
+drafts. The suggestion artifact contains the typed assessment and the A2UI form
+shows a review summary. No content is published or sent to a fallback LLM.
+
+See the [Jev integration specification](docs/JEV-INTEGRATION.md) and
+[architecture](ARCHITECTURE.md#jev-and-embabel-review-integration) for contracts,
+limitations and test commands.
 
 See [SLICC Integration](docs/SLICC-INTEGRATION.md) for the external browser-operator example.
 
@@ -24,11 +52,14 @@ This project uses two complementary protocols:
 | Protocol | Purpose | Example |
 |----------|---------|---------|
 | **A2UI** | Message format for rich UIs | Defines content, UI, actions |
-| **AG-UI** | Real-time streaming (17 events) | Updates appear as they're generated |
+| **AG-UI** | Real-time streaming (17-type event model) | Updates appear as they're generated |
 
-### AG-UI Protocol - Full Implementation (17 Event Types)
+### AG-UI Protocol - Event Model (17 Event Types)
 
-This project implements the **complete AG-UI protocol** with all 17 event types:
+The backend defines the complete **AG-UI event model** with all 17 event types. The advanced stream
+(`/stream/advanced`) emits lifecycle, step, tool-call, state, custom, and HITL events; it does not
+currently emit `STATE_DELTA`, `MESSAGES_SNAPSHOT`, or `RAW_EVENT`. See `/stream/health` for the
+declared model and the integration tests for the emitted subset.
 
 | Category | Events | Description |
 |----------|--------|-------------|
@@ -91,8 +122,10 @@ Set `aem.demo.enabled=false` to disable demo-only endpoints (e.g., `/demo/*`, `/
 
 ### Sophisticated Agent Backend
 
-The Java-based agent leverages the Embabel AI framework and provides features such as:
+The Java-based agent provides features such as:
 
+- **Direct LLM Generation:** OpenAI, Anthropic, or Ollama over HTTP, with deterministic template fallback.
+- **Optional Jev Review:** Embabel `@Action` for typed, advisory review; disabled by default.
 - **Multiple Variation Generation:** Generates three variations for each content request: "original," "bold and impactful," and "friendly and conversational."
 - **Pluggable LLM Providers:** Easily switch between different LLM providers with graceful fallback to template-based generation.
 - **Governance Streaming:** SSE stream for compliance checks with HITL interrupt signals.
@@ -142,6 +175,10 @@ The built web bundle lands in `dist/universal-editor-ui-1/web-prod/` and can be 
 statically for local testing (e.g. `python3 -m http.server`). The registration page
 (`index.html`) and rail host (`panel.html`) load independently of the App Builder host;
 `panel.html` shows an error state if no host page is connected.
+
+**Verified 2026-12-13:** `npm install`, `npm run build` (2 actions + web assets), and
+`npm run lint` (0 errors, 6 JSDoc warnings) all pass. The client app does not yet handle
+the `ue-event` postMessages relayed by the panel.
 
 > **Note:** The extension has not been deployed yet. Deployment requires `aio login` with
 > Adobe Developer Console credentials (`aio app deploy`).
@@ -223,7 +260,7 @@ The project provides multiple streaming endpoints for real-time content generati
 | Endpoint | Description | Events |
 |----------|-------------|--------|
 | `/stream/generate` | Basic SSE streaming | Lifecycle + Text Message events |
-| `/stream/advanced` | Full AG-UI with AEM DAM integration | All 17 event types |
+| `/stream/advanced` | AG-UI with real AEM DAM search and HITL | Lifecycle, text, tool, state, custom, HITL (emitted subset) |
 | `/stream/raw` | Raw LLM token streaming | Raw tokens as generated |
 | `/stream/health` | Protocol health check | Lists all supported events |
 | `/stream/governance` | Governance streaming for compliance checks | CUSTOM_EVENT + HITL |
@@ -272,22 +309,24 @@ Demo-only endpoints (controlled by `aem.demo.enabled`) provide curated, determin
 
 ## Features Implemented
 
-- [x] Full AG-UI Protocol (17 event types)
+- [x] AG-UI event model (17 types defined; advanced stream emits lifecycle, text, tool, state, custom, HITL)
 - [x] Real-time SSE streaming with word-by-word updates
 - [x] Multi-step workflow visualization with icons
-- [x] Tool call visualization (AEM DAM search)
+- [x] Tool call visualization (real AEM DAM QueryBuilder when connected)
 - [x] State synchronization for UI recovery
 - [x] Direct AEM SDK integration (DAM, Content, Workflows)
 - [x] Brand alignment scoring (textual + visual)
 - [x] 20 component types across 7 categories
-- [x] Collaborative review workflow
-- [x] Universal Editor integration
+- [x] Collaborative review workflow (in-memory)
+- [x] Universal Editor extension built locally (deployment pending IMS credentials)
 - [x] AI-driven component recommendations
 - [x] Multi-LLM support (OpenAI, Anthropic, Ollama)
 - [x] Governance streaming with HITL interrupts
 - [x] Guided narrative demo mode
 - [x] Telemetry panel
 - [x] Visual regression tests (Playwright)
+- [x] Render the Java suggestion form in the client
+- [ ] Measured author-time savings study
 
 ## Future Enhancements
 

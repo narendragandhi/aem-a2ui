@@ -7,6 +7,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
@@ -86,13 +88,13 @@ public class AemDamClient {
             queryPath.append("&p.limit=50");
 
             if (query != null && !query.isEmpty()) {
-                queryPath.append("&fulltext=").append(query);
+                queryPath.append("&fulltext=").append(URLEncoder.encode(query, StandardCharsets.UTF_8));
             }
 
             if (mimeType != null && !mimeType.isEmpty()) {
                 queryPath.append("&property=jcr:content/metadata/dc:format");
                 queryPath.append("&property.operation=like");
-                queryPath.append("&property.value=").append(mimeType).append("%");
+                queryPath.append("&property.value=").append(URLEncoder.encode(mimeType + "%", StandardCharsets.UTF_8));
             }
 
             JsonNode response = httpClient.get(queryPath.toString());

@@ -106,18 +106,17 @@ public class AemController {
                 "path", path
             ));
 
-            return ResponseEntity.ok(Map.of(
-                "success", true,
-                "path", path,
-                "aemUrl", aemConfig.getAuthorUrl() + "/editor.html" + path + ".html",
-                "validation", validation
-            ));
+            Map<String, Object> body = new HashMap<>();
+            body.put("success", true);
+            body.put("path", path);
+            body.put("aemUrl", aemConfig.getAuthorUrl() + "/editor.html" + path + ".html");
+            if (validation != null) {
+                body.put("validation", validation);
+            }
+            return ResponseEntity.ok(body);
         } catch (Exception e) {
             log.error("Failed to save content to AEM", e);
-            return ResponseEntity.status(500).body(Map.of(
-                "error", "Save failed",
-                "message", e.getMessage()
-            ));
+            return ResponseEntity.status(500).body(errorBody("Save failed", e));
         }
     }
 
@@ -159,17 +158,16 @@ public class AemController {
                 "path", path
             ));
 
-            return ResponseEntity.ok(Map.of(
-                "success", true,
-                "path", path,
-                "validation", validation
-            ));
+            Map<String, Object> body = new HashMap<>();
+            body.put("success", true);
+            body.put("path", path);
+            if (validation != null) {
+                body.put("validation", validation);
+            }
+            return ResponseEntity.ok(body);
         } catch (Exception e) {
             log.error("Failed to update content in AEM", e);
-            return ResponseEntity.status(500).body(Map.of(
-                "error", "Update failed",
-                "message", e.getMessage()
-            ));
+            return ResponseEntity.status(500).body(errorBody("Update failed", e));
         }
     }
 
@@ -211,12 +209,14 @@ public class AemController {
             "success", updated
         ));
 
-        return ResponseEntity.ok(Map.of(
-            "success", updated,
-            "componentPath", request.componentPath,
-            "properties", properties,
-            "validation", validation
-        ));
+        Map<String, Object> body = new HashMap<>();
+        body.put("success", updated);
+        body.put("componentPath", request.componentPath);
+        body.put("properties", properties);
+        if (validation != null) {
+            body.put("validation", validation);
+        }
+        return ResponseEntity.ok(body);
     }
 
     /**
@@ -288,6 +288,13 @@ public class AemController {
             ? brandConfigService.getBrandConfig(brandId).orElse(brandConfigService.getActiveBrandConfig())
             : brandConfigService.getActiveBrandConfig();
         return brandValidationService.validate(content, brandConfig);
+    }
+
+    private Map<String, Object> errorBody(String error, Exception e) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("error", error);
+        body.put("message", e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+        return body;
     }
 
     @lombok.Data

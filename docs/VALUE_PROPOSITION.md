@@ -4,30 +4,33 @@
 
 | Area | Status | Notes |
 |------|--------|-------|
-| **Code Quality** | ✅ Ready | Checkstyle + JaCoCo configured for Java quality gates |
-| **Architecture** | ✅ Ready | Clean separation, A2UI v0.8 compliant |
-| **Embabel Integration** | ✅ Ready | Annotations + LLM support (OpenAI/Anthropic/Ollama) |
+| **Code Quality** | ✅ Verified | Checkstyle + JaCoCo; 92/92 Java tests pass (2026-12-13) |
+| **Architecture** | ⚠️ Prototype | The Lit client renders the Java suggestion form subset |
+| **Generation** | ✅ Verified | Direct LLM HTTP (OpenAI/Anthropic/Ollama) with template fallback; Embabel used only for optional Jev review |
 | **Security** | ⚠️ Review needed | Demo-friendly auth, IMS stub, and CORS require production hardening |
-| **Scalability** | ✅ Ready | Stateless agents, horizontally scalable |
-| **Documentation** | ✅ Ready | README + protocol, architecture, quickstart, story docs updated |
-| **AEM Integration** | ⚠️ Partial | Client code ready, needs AEM deployment |
-| **Observability** | ✅ Ready | Telemetry endpoints + UI summary panel |
-| **UI Regression** | ✅ Ready | Playwright visual regression suite |
+| **Scalability** | ⚠️ Untested | Stateless services, but no load or multi-tenant testing |
+| **Documentation** | ✅ Updated | README + protocol, architecture, quickstart, story docs reflect current behavior (2026-12-13) |
+| **AEM Integration** | ✅ Verified locally | Live AEM SDK Author: health, DAM search, page create/read-back |
+| **Observability** | ✅ Implemented | Telemetry endpoints + UI summary panel |
+| **UI Regression** | ✅ Implemented | Playwright visual regression suite |
 
-**Verdict**: Ready for **pilot/POC** deployments. For full production, you'd need:
-- AEM clientlib packaging
-- API key configuration for LLM (or local Ollama)
-- Security hardening (auth, rate limiting)
+**Verdict**: Ready for a **local demo/POC** against AEM SDK. Not production-ready; you would still need:
+- Enterprise auth (Adobe IMS) and security hardening (auth, rate limiting)
+- A2UI client rendering
+- Universal Editor extension deployment
+- Database persistence and multi-tenant isolation
 
 ---
 
 ## The Problem
 
-AEM authors spend **60-70% of their time** on repetitive content tasks:
+AEM authors spend significant time on repetitive content tasks:
 - Writing headlines, descriptions, CTAs
 - Configuring component properties
 - Finding/selecting assets from DAM
 - Ensuring brand consistency
+
+> No author-time study has been run for this project; the magnitude of savings below is an unvalidated hypothesis.
 
 ## The Solution
 
@@ -65,14 +68,16 @@ AEM authors spend **60-70% of their time** on repetitive content tasks:
 | **Observability** | Ad hoc logs | Built-in telemetry feed |
 | **Demos** | Static slides | Guided narrative mode with deterministic data |
 
-## ROI Metrics
+## ROI Hypotheses
 
-| Metric | Expected Improvement |
-|--------|---------------------|
-| **Content Creation Time** | 50-70% faster |
+| Metric | Hypothesis (to validate in a pilot) |
+|--------|--------------------------------------|
+| **Content Creation Time** | Faster for first drafts; unmeasured |
 | **Author Training Time** | Reduced (conversational UI) |
 | **Brand Consistency** | Higher (AI enforces guidelines) |
 | **Time to Market** | Faster iterations |
+
+Do not quote these as measured results. A before/after author study with real content is the next validation step.
 
 ## Target Buyers
 
@@ -83,7 +88,7 @@ AEM authors spend **60-70% of their time** on repetitive content tasks:
 
 ## One-Liner Pitch
 
-> "An AI assistant that lives inside AEM's authoring interface, helping authors create on-brand content in seconds instead of minutes—using Google's A2UI protocol and Embabel's enterprise AI framework."
+> "An AI assistant that lives alongside AEM authoring, helping authors create on-brand content in seconds instead of minutes, using an A2UI-style message protocol and a Java/Spring agent."
 
 ## Synergy with AEM Core Features
 
@@ -99,10 +104,10 @@ Think of it as decoupling AEM's brain (content, logic, workflow) from its face (
 | **AEM JCR (Repository)** | All content created in the modern UI is ultimately persisted in the JCR. The application sends structured content (as JSON) to AEM, which then handles the storage. The JCR remains the single source of truth; a2ui is just a more modern client for it. |
 
 ## Competitive Advantages
-- **Open Standards**: A2UI (Google) + Embabel (Spring creator)
+- **Open Message Format**: A2UI-style messages from the backend (client rendering pending)
 - **Not a Black Box**: Template fallback when AI unavailable
 - **AEM-Native**: Designed for AEM authoring workflow
-- **Enterprise Ready**: Java/Spring Boot, testable, scalable
+- **Java/Spring Boot**: 92 tests, checkstyle, Actuator telemetry; not yet production-hardened
 - **Flexible LLM Support**: OpenAI, Anthropic, or local Ollama models
 - **Privacy Option**: Run entirely on-premise with Ollama
 - **Governance-First**: Streaming compliance with human approvals

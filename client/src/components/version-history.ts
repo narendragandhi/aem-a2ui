@@ -285,7 +285,7 @@ export class VersionHistory extends LitElement {
 
     this.loading = true;
     try {
-      const response = await fetch(`${API_BASE}/content/${this.contentId}/versions`);
+      const response = await fetch(`${API_BASE}/reviews/content/${this.contentId}/versions`);
       if (response.ok) {
         this.versions = await response.json();
         if (this.versions.length > 0 && !this.selectedVersion) {
@@ -304,7 +304,7 @@ export class VersionHistory extends LitElement {
 
     this.loading = true;
     try {
-      const response = await fetch(`${API_BASE}/content/${this.contentId}/versions/restore`, {
+      const response = await fetch(`${API_BASE}/reviews/content/${this.contentId}/versions/restore`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -4,24 +4,31 @@
 
 AEM A2UI is an AI-powered content assistant for Adobe Experience Manager (AEM) that demonstrates the power of a "Brand-Aware AI" to generate on-brand content.
 
-## Current Status
+## Verified Status (2026-12-13)
+
+- Java agent: `mvn clean test` -> 92 tests, 0 failures.
+- AEM SDK: `/aem/health` = CONNECTED; `/dam/search?q=hiking&type=image` returned 22 real WKND assets.
+- Streaming: `/stream/advanced` emitted 15 distinct AG-UI event types, DAM count 18, and finished with `RUN_FINISHED`.
+- Live LLM: verified locally (`planner=llm`); template fallback also tested.
+- Save/read-back: page creation works against local AEM; the previous `Map.of(..., null)` NPE is fixed.
+- Not verified: Jev calls, Universal Editor deployment, measured author-time savings.
 
 ### ✅ What's Working
 
 | Component | Status | Details |
 |-----------|--------|---------|
 | Java Agent | Running | Port 10003 |
-| AEM SDK Integration | Connected | http://host.docker.internal:4502 |
-| AI/LLM | Working | Ollama (phi3:mini) |
-| DAM Integration | ✅ | Browse/search assets |
-| Content API | ✅ | Create/update pages |
+| AEM SDK Integration | Connected | `http://localhost:4502` (local Author) |
+| AI/LLM | Implemented | Direct HTTP (OpenAI/Anthropic/Ollama); template fallback in tests/demo |
+| DAM Integration | ✅ | Browse/search assets; advanced stream reports source aem or mock |
+| Content API | ✅ | Create/update pages (verified create + read-back) |
 | GraphQL | ✅ | Content Fragment queries |
 | Webhooks | ✅ | AEM event handlers |
 | Brand Config | ✅ | File-based persistence |
 | Health/Monitoring | ✅ | Actuator endpoints |
-| **AG-UI Protocol v2.0** | ✅ | **All 17 event types** |
+| **AG-UI Protocol v2.0** | ✅ | **17-type event model; advanced stream emits lifecycle/text/tool/state/custom/HITL** |
 | **SSE Streaming** | ✅ | **Real-time content generation** |
-| **Tool Call Visualization** | ✅ | **AEM DAM search in UI** |
+| **Tool Call Visualization** | ✅ | **Real AEM DAM QueryBuilder when connected** |
 | **Multi-step Workflows** | ✅ | **Step tracking with icons** |
 
 ### 📁 Project Structure
@@ -68,19 +75,22 @@ aem-a2ui/
 - [x] Content Fragment GraphQL
 - [x] AEM webhook handlers
 - [x] Real-time SSE streaming
-- [x] Collaborative review workflow
-- [x] **Full AG-UI Protocol (17 event types)**
+- [x] Collaborative review workflow (in-memory)
+- [x] **AG-UI event model (17 types defined; advanced stream emits lifecycle/text/tool/state/custom/HITL)**
 - [x] **Multi-step workflow visualization with icons**
-- [x] **Tool call events (AEM DAM search)**
+- [x] **Tool call events (real AEM DAM search when connected)**
 - [x] **State synchronization (STATE_SNAPSHOT)**
 - [x] **Custom AEM events (aem.content.ready)**
+- [x] Universal Editor extension built locally
+- [x] Render the Java suggestion form in the client
 
 ### Missing for Production
 - [ ] Enterprise auth (Adobe IMS)
 - [ ] Database persistence
 - [ ] Multi-tenant support
 - [ ] Full observability
-- [ ] Integration tests
+- [ ] Universal Editor extension deployment
+- [ ] Measured author-time savings study
 
 ## API Endpoints
 
@@ -93,7 +103,7 @@ POST /recommend          # Get layout recommendations
 ### SSE Streaming (AG-UI Protocol v2.0)
 ```
 GET  /stream/generate    # Basic streaming (lifecycle + text events)
-GET  /stream/advanced    # Full AG-UI with AEM DAM (all 17 events)
+GET  /stream/advanced    # AG-UI with real AEM DAM search and HITL (emitted subset)
 GET  /stream/raw         # Raw LLM token streaming
 GET  /stream/health      # Protocol health check
 ```
@@ -142,10 +152,10 @@ Then open http://localhost:5173
 
 | Aspect | Value |
 |--------|-------|
-| Backend | Spring Boot 3.2, Java 21 |
+| Backend | Spring Boot 3.5.0, Java 21 |
 | Frontend | Lit 3, Spectrum Web Components |
-| Protocols | A2UI v0.8, **AG-UI v2.0 (17 events)** |
-| AI Framework | Embabel |
+| Protocols | A2UI v0.8 message emission; **AG-UI v2.0 event model (17 types; subset emitted)** |
+| AI Framework | Direct LLM HTTP; Embabel used only for optional Jev review |
 | LLM Support | OpenAI, Anthropic, Ollama |
 | Streaming | SSE (Server-Sent Events) |
 | AEM Integration | DAM, Content, Workflow, GraphQL |

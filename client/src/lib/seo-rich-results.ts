@@ -450,7 +450,7 @@ export class RichResultsValidator {
     recommendations: string[],
   ): void {
     switch (schemaType) {
-      case 'Article':
+      case 'Article': {
         // Headline length check
         const headline = schema['headline'] as string;
         if (headline && headline.length > 110) {
@@ -468,8 +468,9 @@ export class RichResultsValidator {
           recommendations.push('Ensure images are at least 1200px wide for AMP stories');
         }
         break;
+      }
 
-      case 'Product':
+      case 'Product': {
         // Price validation
         const offers = schema['offers'] as Record<string, unknown>;
         if (offers) {
@@ -495,8 +496,9 @@ export class RichResultsValidator {
           }
         }
         break;
+      }
 
-      case 'FAQPage':
+      case 'FAQPage': {
         const mainEntity = schema['mainEntity'] as unknown[];
         if (mainEntity && mainEntity.length < 2) {
           warnings.push({
@@ -510,8 +512,9 @@ export class RichResultsValidator {
           recommendations.push('Consider limiting to 10 most important questions for better UX');
         }
         break;
+      }
 
-      case 'HowTo':
+      case 'HowTo': {
         const steps = schema['step'] as unknown[];
         if (steps && steps.length < 2) {
           errors.push({
@@ -523,8 +526,9 @@ export class RichResultsValidator {
         }
         recommendations.push('Add images to steps for visual how-to rich results');
         break;
+      }
 
-      case 'Event':
+      case 'Event': {
         const startDate = schema['startDate'] as string;
         if (startDate) {
           const eventDate = new Date(startDate);
@@ -538,6 +542,7 @@ export class RichResultsValidator {
           }
         }
         break;
+      }
     }
   }
 

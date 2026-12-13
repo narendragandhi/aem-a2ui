@@ -27,6 +27,14 @@ Web Client (Lit) ──→ Java Agent (Spring Boot 3.5.0)
 ### AI Pipeline (Important)
 `AgentInvocation.create(agentPlatform, ContentSuggestion.class).invoke()` was **broken** (Embabel bug). Replaced with `llmService.generateObject(prompt, ContentSuggestion.class)` which calls Ollama/OpenAI/Anthropic directly via HTTP. See `StreamingContentService.java` and `ContentSuggestionService.java`.
 
+### Jev typed decisions
+`ContentSuggestionService` directly invokes the Spring-managed Embabel
+`JevReviewAgent.review` action after generation for `/tasks` and regeneration.
+Its typed result is `ContentReview`; `JevDecisionService` uses the existing brand
+validator and TypeSafe HTTP contract. Disabled by default (`JEV_ENABLED=false`).
+This does not restore the bypassed GOAP generation path or add Jev to SSE streams.
+See `docs/JEV-INTEGRATION.md` for configuration, policy and verification.
+
 ### Feature Flags
 All controllers gated with `@ConditionalOnProperty`. Centralized in `FeatureFlag` enum + `FeatureFlagService` using Spring `Environment`.
 

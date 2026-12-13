@@ -453,9 +453,10 @@ export class ContentFragmentPanel extends LitElement {
         return JSON.stringify(fragmentToJcr(fragment), null, 2);
       case 'graphql':
         return JSON.stringify(fragmentToGraphQL(fragment, this.selectedModel), null, 2);
-      case 'model':
+      case 'model': {
         const model = CF_MODELS.find((m) => m.id === this.selectedModel);
         return model ? JSON.stringify(generateModelDefinition(model), null, 2) : '';
+      }
       default:
         return '';
     }

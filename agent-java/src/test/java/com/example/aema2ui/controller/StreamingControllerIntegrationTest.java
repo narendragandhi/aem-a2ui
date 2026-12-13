@@ -184,6 +184,25 @@ class StreamingControllerIntegrationTest {
             .orElseThrow();
         assertThat(toolStart.data.has("toolCallId")).isTrue();
         assertThat(toolStart.data.has("toolName")).isTrue();
+
+        // Content generation and DAM search are separate, honestly named tools
+        Set<String> toolNames = events.stream()
+            .filter(e -> "TOOL_CALL_START".equals(e.type))
+            .map(e -> e.data.get("toolName").asText())
+            .collect(java.util.stream.Collectors.toSet());
+        assertThat(toolNames).contains("content_generator", "aem_dam_search");
+        assertThat(toolNames).doesNotContain("embabel_agent_invoke");
+
+        // DAM result reports whether it came from AEM or the mock fallback
+        AgUiEvent damResult = events.stream()
+            .filter(e -> "TOOL_CALL_RESULT".equals(e.type))
+            .filter(e -> e.data.get("result").has("source"))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("AEM DAM tool result not found"));
+        JsonNode damPayload = damResult.data.get("result");
+        assertThat(damPayload.get("source").asText()).isIn("aem", "mock");
+        assertThat(damPayload.has("count")).isTrue();
+        assertThat(damPayload.has("assets")).isTrue();
     }
 
     @Test

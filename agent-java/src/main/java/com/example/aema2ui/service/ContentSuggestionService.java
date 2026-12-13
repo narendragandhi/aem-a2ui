@@ -1,6 +1,8 @@
 package com.example.aema2ui.service;
 
 import com.example.aema2ui.agent.AemContentAgent;
+import com.example.aema2ui.agent.JevReviewAgent;
+import com.example.aema2ui.model.ContentReview;
 import com.example.aema2ui.model.ContentSuggestion;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -10,10 +12,8 @@ import org.springframework.stereotype.Service;
 import java.util.*;
 
 /**
- * Service that generates content suggestions using the Embabel Agent runtime.
- *
- * Uses AgentInvocation to run the AemContentAgent through the GOAP planner.
- * The planner automatically chains: parseUserIntent -> generateContent
+ * Generates drafts via LlmService/templates and directly invokes the bounded
+ * Embabel review action. Full GOAP generation remains bypassed (see CLAUDE.md).
  */
 @Slf4j
 @Service
@@ -23,6 +23,7 @@ public class ContentSuggestionService {
     private final LlmService llmService;
     private final ObjectMapper objectMapper;
     private final AemContentAgent contentAgent;
+    private final JevReviewAgent reviewAgent;
 
     @Value("${aem.agent.ai.enabled:false}")
     private boolean aiEnabled;
@@ -30,11 +31,13 @@ public class ContentSuggestionService {
     @Value("${aem.agent.suggestions.count:1}")
     private int suggestionsCount;
 
-    public ContentSuggestionService(A2UIMessageBuilder builder, LlmService llmService, ObjectMapper objectMapper, AemContentAgent contentAgent) {
+    public ContentSuggestionService(A2UIMessageBuilder builder, LlmService llmService, ObjectMapper objectMapper,
+                                    AemContentAgent contentAgent, JevReviewAgent reviewAgent) {
         this.builder = builder;
         this.llmService = llmService;
         this.objectMapper = objectMapper;
         this.contentAgent = contentAgent;
+        this.reviewAgent = reviewAgent;
     }
 
     /**
@@ -43,14 +46,13 @@ public class ContentSuggestionService {
     public record SuggestionsResult(List<Map<String, Object>> messages, List<Map<String, Object>> artifacts) {}
 
     /**
-     * Generates multiple content suggestions using the Embabel Agent runtime.
-     * The GOAP planner orchestrates: parseUserIntent -> generateContent
+     * Generates and assesses each variation, then builds A2UI messages and artifacts.
      */
     public SuggestionsResult generateMultipleSuggestions(String userInput, int count) {
         List<Map<String, Object>> messages = new ArrayList<>();
         List<Map<String, Object>> artifacts = new ArrayList<>();
 
-        // Use Embabel Agent runtime to generate the first suggestion
+        // Generate the first draft and invoke the typed review action.
         ContentSuggestion firstSuggestion = generateContentViaAgent(userInput);
 
         // Generate additional variations with different styles
@@ -84,11 +86,16 @@ public class ContentSuggestionService {
     }
 
     /**
-     * Generate a single content suggestion via the Embabel Agent runtime.
-     * The GOAP planner handles: parseUserIntent(String) -> generateContent(UserInput)
-     * Falls back to template-based generation if agent invocation fails.
+     * Generate a draft via the current LLM/template path, then call the Embabel action directly.
      */
     private ContentSuggestion generateContentViaAgent(String userInput) {
+        ContentSuggestion suggestion = generateDraft(userInput);
+        ContentReview review = reviewAgent.review(suggestion);
+        suggestion.setReview(review.status() == ContentReview.Status.DISABLED ? null : review);
+        return suggestion;
+    }
+
+    private ContentSuggestion generateDraft(String userInput) {
         if (llmService.isEnabled()) {
             log.info("Generating content via LLM");
             try {
@@ -111,7 +118,7 @@ public class ContentSuggestionService {
     public List<Map<String, Object>> generateSuggestion(String userInput) {
         String surfaceId = "suggestion_" + UUID.randomUUID().toString().substring(0, 8);
 
-        // Generate content via agent runtime
+        // Generate and assess through the same path used by /tasks.
         ContentSuggestion suggestion = generateContentViaAgent(userInput);
 
         // Build A2UI messages
@@ -149,7 +156,13 @@ public class ContentSuggestionService {
     private List<Map<String, Object>> buildComponents(ContentSuggestion suggestion) {
         List<Map<String, Object>> components = new ArrayList<>();
 
-        components.add(builder.column("root", List.of("header", "preview", "form", "actions")));
+        List<String> children = new ArrayList<>(List.of("header", "preview", "form"));
+        if (suggestion.getReview() != null) {
+            children.add("review_summary");
+            components.add(builder.text("review_summary", suggestion.getReview().summary(), "body"));
+        }
+        children.add("actions");
+        components.add(builder.column("root", children));
 
         String headerText = "Content Suggestion" +
             (suggestion.getComponentType() != null ? " (" + suggestion.getComponentType() + ")" : "");
@@ -195,6 +208,11 @@ public class ContentSuggestionService {
 
         if (suggestion.getPrice() != null) {
             data.add(builder.dataString("price", suggestion.getPrice()));
+        }
+
+        if (suggestion.getReview() != null) {
+            data.add(builder.dataString("reviewRoute", suggestion.getReview().route().name()));
+            data.add(builder.dataString("reviewSummary", suggestion.getReview().summary()));
         }
 
         return data;

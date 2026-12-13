@@ -21,8 +21,9 @@ import java.nio.charset.StandardCharsets;
 /**
  * SSE Streaming service for real-time content generation.
  *
- * Uses Embabel Agent runtime for content generation via AgentInvocation.
- * Implements AG-UI protocol event types for real-time streaming.
+ * Generation uses the configured LLM over direct HTTP (OpenAI/Anthropic/Ollama)
+ * with a deterministic brand-template fallback. Emits AG-UI protocol events for
+ * the client, including real AEM DAM tool calls when AEM is connected.
  */
 @Slf4j
 @Service
@@ -57,7 +58,8 @@ public class StreamingContentService {
     public static final String INTERRUPT_RESOLVED = "INTERRUPT_RESOLVED";
 
     /**
-     * Stream content generation with real-time updates using Embabel Agent runtime.
+     * Stream content generation with real-time updates using the configured LLM
+     * or deterministic brand templates.
      */
     public void streamContentGeneration(String userInput, String componentType, SseEmitter emitter, boolean useAi) {
         String runId = UUID.randomUUID().toString();
@@ -79,7 +81,7 @@ public class StreamingContentService {
                     "version", "2.0"
                 ));
 
-                // STEP 1: Generate Content via Embabel Agent Runtime
+                // STEP 1: Generate Content
                 String stepId1 = "step-" + (++stepIndex);
                 emitEvent(emitter, STEP_STARTED, Map.of(
                     "runId", runId,
@@ -87,17 +89,19 @@ public class StreamingContentService {
                     "stepIndex", stepIndex,
                     "stepName", "generate_content",
                     "stepTitle", "Generating content...",
-                    "stepDescription", useAi ? "Using Embabel agent runtime with LLM" : "Applying brand templates"
+                    "stepDescription", useAi
+                        ? "Generating a draft with the configured LLM"
+                        : "Applying brand templates"
                 ));
 
-                // Tool Call: Agent Invocation
+                // Tool Call: Content generation
                 String toolCallId = UUID.randomUUID().toString();
                 emitEvent(emitter, TOOL_CALL_START, Map.of(
                     "runId", runId,
                     "stepId", stepId1,
                     "toolCallId", toolCallId,
-                    "toolName", "embabel_agent_invoke",
-                    "toolDescription", "Embabel GOAP planner: parseUserIntent -> generateContent"
+                    "toolName", "content_generator",
+                    "toolDescription", "Generate draft content from the prompt and brand guidelines"
                 ));
 
                 emitEvent(emitter, TOOL_CALL_ARGS, Map.of(
@@ -109,8 +113,8 @@ public class StreamingContentService {
                     )
                 ));
 
-                // Generate content via Embabel Agent Runtime
-                ContentSuggestion content = invokeAgentWithFallback(userInput);
+                Draft draft = generateDraft(userInput, useAi);
+                ContentSuggestion content = draft.content();
 
                 emitEvent(emitter, TOOL_CALL_RESULT, Map.of(
                     "runId", runId,
@@ -118,7 +122,7 @@ public class StreamingContentService {
                     "result", Map.of(
                         "success", true,
                         "title", content.getTitle(),
-                        "planner", "GOAP"
+                        "planner", draft.planner()
                     )
                 ));
 
@@ -175,7 +179,7 @@ public class StreamingContentService {
                             "componentType", content.getComponentType(),
                             "steps", stepIndex,
                             "status", "completed",
-                            "planner", "Embabel GOAP"
+                            "planner", draft.planner()
                         )
                     ));
                 }
@@ -198,7 +202,7 @@ public class StreamingContentService {
                         "runId", runId,
                         "status", "completed",
                         "totalSteps", stepIndex,
-                        "planner", "Embabel GOAP"
+                        "planner", draft.planner()
                     ));
                     Thread.sleep(100);
                     emitter.complete();
@@ -220,7 +224,7 @@ public class StreamingContentService {
     }
 
     /**
-     * Stream raw generation via Embabel Agent runtime.
+     * Stream raw generation using the configured LLM or template fallback.
      */
     public void streamRawGeneration(String prompt, SseEmitter emitter) {
         String runId = UUID.randomUUID().toString();
@@ -234,7 +238,7 @@ public class StreamingContentService {
             try {
                 emitEvent(emitter, RUN_STARTED, Map.of("runId", runId, "mode", "raw_streaming"));
 
-                ContentSuggestion result = invokeAgentWithFallback(prompt);
+                ContentSuggestion result = generateDraft(prompt, true).content();
 
                 emitEvent(emitter, TEXT_MESSAGE_START, Map.of(
                     "runId", runId,
@@ -348,17 +352,19 @@ public class StreamingContentService {
                     "totalSteps", totalSteps
                 ));
 
-                // STEP 1: Generate Content via Embabel Agent Runtime
+                // STEP 1: Generate content
                 String stepId1 = "step-" + (++stepIndex);
                 emitEvent(emitter, STEP_STARTED, Map.of(
                     "runId", runId, "stepId", stepId1, "stepIndex", stepIndex,
-                    "stepName", "agent_generate", "stepTitle", "Generating with Embabel GOAP planner..."
+                    "stepName", "generate_content", "stepTitle", "Generating content...",
+                    "stepDescription", "Generating a draft with the configured LLM or brand templates"
                 ));
 
                 String toolCallId = UUID.randomUUID().toString();
                 emitEvent(emitter, TOOL_CALL_START, Map.of(
                     "runId", runId, "stepId", stepId1, "toolCallId", toolCallId,
-                    "toolName", "embabel_agent_invoke", "toolDescription", "Embabel GOAP planner execution"
+                    "toolName", "content_generator",
+                    "toolDescription", "Generate draft content from the prompt and brand guidelines"
                 ));
 
                 emitEvent(emitter, TOOL_CALL_ARGS, Map.of(
@@ -369,11 +375,13 @@ public class StreamingContentService {
                     )
                 ));
 
-                ContentSuggestion content = invokeAgentWithFallback(userInput);
+                Draft draft = generateDraft(userInput, true);
+                ContentSuggestion content = draft.content();
 
                 emitEvent(emitter, TOOL_CALL_RESULT, Map.of(
                     "runId", runId, "toolCallId", toolCallId,
-                    "result", Map.of("success", true, "title", content.getTitle(), "planner", "GOAP")
+                    "result", Map.of("success", true, "title", content.getTitle(),
+                        "planner", draft.planner())
                 ));
 
                 emitEvent(emitter, TOOL_CALL_END, Map.of(
@@ -384,10 +392,60 @@ public class StreamingContentService {
                     "runId", runId, "stepId", stepId1, "status", "completed"
                 ));
 
-                // STEP 2: HITL Approval
+                // STEP 2: AEM DAM search (real QueryBuilder calls when connected)
                 String stepId2 = "step-" + (++stepIndex);
                 emitEvent(emitter, STEP_STARTED, Map.of(
                     "runId", runId, "stepId", stepId2, "stepIndex", stepIndex,
+                    "stepName", "dam_search", "stepTitle", "Searching AEM DAM..."
+                ));
+
+                boolean aemConnected = aemIntegrationService.isConnected();
+                String damToolCallId = UUID.randomUUID().toString();
+                emitEvent(emitter, TOOL_CALL_START, Map.of(
+                    "runId", runId, "stepId", stepId2, "toolCallId", damToolCallId,
+                    "toolName", "aem_dam_search",
+                    "toolDescription", "Search the AEM DAM for images matching the request"
+                ));
+                emitEvent(emitter, TOOL_CALL_ARGS, Map.of(
+                    "runId", runId, "toolCallId", damToolCallId,
+                    "args", Map.of("query", userInput, "mimeType", "image/")
+                ));
+
+                java.util.List<Map<String, Object>> damAssets;
+                String damSource;
+                try {
+                    damAssets = aemIntegrationService.searchDamAssets(userInput, "image/");
+                    damSource = aemConnected ? "aem" : "mock";
+                } catch (Exception damError) {
+                    log.warn("DAM search failed for runId {}: {}", runId, damError.getMessage());
+                    damAssets = java.util.List.of();
+                    damSource = "unavailable";
+                }
+                java.util.List<Map<String, Object>> damPreview = damAssets.size() > 5
+                    ? damAssets.subList(0, 5)
+                    : damAssets;
+
+                emitEvent(emitter, TOOL_CALL_RESULT, Map.of(
+                    "runId", runId, "toolCallId", damToolCallId,
+                    "result", Map.of(
+                        "success", true,
+                        "source", damSource,
+                        "query", userInput,
+                        "count", damAssets.size(),
+                        "assets", damPreview
+                    )
+                ));
+                emitEvent(emitter, TOOL_CALL_END, Map.of(
+                    "runId", runId, "toolCallId", damToolCallId, "status", "completed"
+                ));
+                emitEvent(emitter, STEP_FINISHED, Map.of(
+                    "runId", runId, "stepId", stepId2, "status", "completed"
+                ));
+
+                // STEP 3: HITL Approval
+                String stepId3 = "step-" + (++stepIndex);
+                emitEvent(emitter, STEP_STARTED, Map.of(
+                    "runId", runId, "stepId", stepId3, "stepIndex", stepIndex,
                     "stepName", "content_review", "stepTitle", "Ready for Review"
                 ));
 
@@ -406,17 +464,19 @@ public class StreamingContentService {
                 Thread.sleep(100);
 
                 emitEvent(emitter, INTERRUPT_RESOLVED, Map.of(
-                    "runId", runId, "interruptId", interruptId, "resolution", "approve", "resolvedBy", "auto"
+                    "runId", runId, "interruptId", interruptId, "resolution", "approve",
+                    "resolvedBy", "demo-auto",
+                    "note", "Demo stream auto-approves; interactive approval is enforced by the client"
                 ));
 
                 emitEvent(emitter, STEP_FINISHED, Map.of(
-                    "runId", runId, "stepId", stepId2, "status", "completed"
+                    "runId", runId, "stepId", stepId3, "status", "completed"
                 ));
 
-                // STEP 3: Stream Content
-                String stepId3 = "step-" + (++stepIndex);
+                // STEP 4: Stream Content
+                String stepId4 = "step-" + (++stepIndex);
                 emitEvent(emitter, STEP_STARTED, Map.of(
-                    "runId", runId, "stepId", stepId3, "stepIndex", stepIndex,
+                    "runId", runId, "stepId", stepId4, "stepIndex", stepIndex,
                     "stepName", "stream_output", "stepTitle", "Delivering content..."
                 ));
 
@@ -429,7 +489,7 @@ public class StreamingContentService {
                     streamField(emitter, runId, "imageUrl", content.getImageUrl(), emitterCompleted);
 
                 emitEvent(emitter, STEP_FINISHED, Map.of(
-                    "runId", runId, "stepId", stepId3, "status", "completed"
+                    "runId", runId, "stepId", stepId4, "status", "completed"
                 ));
 
                 // STATE_SNAPSHOT
@@ -438,8 +498,11 @@ public class StreamingContentService {
                     "state", Map.of(
                         "content", content,
                         "componentType", content.getComponentType(),
-                        "aemConnected", aemIntegrationService.isConnected(),
-                        "planner", "Embabel GOAP"
+                        "aemConnected", aemConnected,
+                        "planner", draft.planner(),
+                        "damSource", damSource,
+                        "damAssetCount", damAssets.size(),
+                        "damAssets", damPreview
                     )
                 ));
 
@@ -449,12 +512,16 @@ public class StreamingContentService {
                     "eventType", "aem.content.ready",
                     "payload", Map.of(
                         "componentType", content.getComponentType(),
-                        "readyForReview", true
+                        "readyForReview", true,
+                        "damSource", damSource,
+                        "damAssetCount", damAssets.size()
                     )
                 ));
 
                 emitEvent(emitter, RUN_FINISHED, Map.of(
-                    "runId", runId, "status", "completed", "totalSteps", stepIndex, "planner", "Embabel GOAP"
+                    "runId", runId, "status", "completed", "totalSteps", stepIndex,
+                    "planner", draft.planner(), "damSource", damSource,
+                    "damAssetCount", damAssets.size()
                 ));
 
                 Thread.sleep(100);
@@ -500,20 +567,25 @@ public class StreamingContentService {
         return new SseEmitter(120000L);
     }
 
-    private ContentSuggestion invokeAgentWithFallback(String userInput) {
-        if (llmService.isEnabled()) {
+    private record Draft(ContentSuggestion content, String planner) {}
+
+    private Draft generateDraft(String userInput, boolean allowLlm) {
+        if (allowLlm && llmService.isEnabled()) {
             try {
                 String prompt = AemContentAgent.BRAND_GUIDELINES + "\n\nGenerate " + userInput +
                     " content. Reply ONLY with JSON: {\"title\":\"...\",\"subtitle\":\"...\",\"description\":\"...\",\"ctaText\":\"...\",\"ctaUrl\":\"/...\",\"imageUrl\":\"...\",\"componentType\":\"...\"}";
                 ContentSuggestion result = llmService.generateObject(prompt, ContentSuggestion.class);
                 if (result != null) {
-                    return result;
+                    return new Draft(result, "llm");
                 }
+                log.warn("LLM returned no content; falling back to templates");
+                return new Draft(contentAgent.generateTemplateContent(userInput, null), "template-fallback");
             } catch (Exception e) {
                 log.warn("LLM invocation failed, falling back to templates: {}", e.getMessage());
+                return new Draft(contentAgent.generateTemplateContent(userInput, null), "template-fallback");
             }
         }
-        return contentAgent.generateTemplateContent(userInput, null);
+        return new Draft(contentAgent.generateTemplateContent(userInput, null), "template");
     }
 
     private boolean isClientDisconnection(Throwable e) {

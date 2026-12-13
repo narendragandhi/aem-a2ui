@@ -59,6 +59,14 @@ public class AemContentClient {
             }
 
             httpClient.postForm(pagePath, formData);
+
+            // Sling can create the cq:Page node but skip jcr:content when the
+            // template path is invalid; verify before reporting success.
+            JsonNode content = httpClient.get(pagePath + "/jcr:content.json");
+            if (content == null || content.isMissingNode()) {
+                throw new IllegalStateException("Page content node was not created at " + pagePath + "/jcr:content");
+            }
+
             log.info("Created page: {}", pagePath);
 
             return pagePath;

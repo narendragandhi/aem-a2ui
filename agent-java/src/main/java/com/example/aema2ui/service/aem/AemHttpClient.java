@@ -107,7 +107,7 @@ public class AemHttpClient {
         return withRetry(() -> {
             try {
                 String response = restClient.get()
-                        .uri(config.getAuthorUrl() + path)
+                        .uri(java.net.URI.create(config.getAuthorUrl() + path))
                         .header(HttpHeaders.AUTHORIZATION, createBasicAuthHeader())
                         .retrieve()
                         .body(String.class);

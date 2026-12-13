@@ -48,7 +48,8 @@ jobs:
       - name: Build and push Client
         uses: docker/build-push-action@v5
         with:
-          context: ./client
+          context: .
+          file: client/Dockerfile
           push: true
           tags: |
             ghcr.io/${{ github.repository }}/client:${{ steps.version.outputs.VERSION }}

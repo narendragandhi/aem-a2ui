@@ -168,7 +168,7 @@ Summer 2024 outdoor living collection launch
 
 **[Expand Advanced Export Panel]**
 
-> "For developers, we have production-ready exports."
+> "For developers, we have FileVault-compatible exports."
 
 **[Click Package tab]**
 
