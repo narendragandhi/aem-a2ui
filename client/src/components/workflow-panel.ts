@@ -271,6 +271,7 @@ export class WorkflowPanel extends LitElement {
   @state() private selectedWorkflowId: string = '';
   @state() private activeWorkflow: WorkflowInstance | null = null;
   @state() private loading = false;
+  @state() private failure = '';
 
   connectedCallback() {
     super.connectedCallback();
@@ -292,7 +293,7 @@ export class WorkflowPanel extends LitElement {
       if (response.ok) {
         this.availableWorkflows = await response.json();
         if (this.availableWorkflows.length > 0) {
-          this.selectedWorkflowId = this.availableWorkflows[0].id;
+          this.selectedWorkflowId = '';
         }
       }
     } catch (error) {
@@ -317,7 +318,10 @@ export class WorkflowPanel extends LitElement {
   }
 
   private async submitToWorkflow() {
-    if (!this.contentId || !this.selectedWorkflowId) return;
+    if (!this.contentId || !this.selectedWorkflowId || !this.contentPath ||
+        this.review?.status.toLowerCase() !== 'approved' || this.loading) return;
+    if (!window.confirm(`Start ${this.selectedWorkflowId} for ${this.contentPath} on AEM Author?`)) return;
+    this.failure = '';
 
     this.loading = true;
     try {
@@ -326,7 +330,7 @@ export class WorkflowPanel extends LitElement {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contentId: this.contentId,
-          contentPath: this.contentPath || `/content/aem-demo/${this.contentId}`,
+          contentPath: this.contentPath,
           workflowModelId: this.selectedWorkflowId,
           initiatedBy: this.currentUser,
           metadata: {
@@ -335,7 +339,8 @@ export class WorkflowPanel extends LitElement {
         }),
       });
 
-      if (response.ok) {
+      if (!response.ok) throw new Error('Workflow request failed (' + response.status + ')');
+      {
         this.activeWorkflow = await response.json();
         this.dispatchEvent(
           new CustomEvent('workflow-started', {
@@ -346,6 +351,7 @@ export class WorkflowPanel extends LitElement {
         );
       }
     } catch (error) {
+      this.failure = String(error);
       console.error('Failed to submit to workflow:', error);
     } finally {
       this.loading = false;
@@ -363,7 +369,8 @@ export class WorkflowPanel extends LitElement {
         body: JSON.stringify({ comment: 'Approved by ' + this.currentUser }),
       });
 
-      if (response.ok) {
+      if (!response.ok) throw new Error('Workflow request failed (' + response.status + ')');
+      {
         this.activeWorkflow = await response.json();
         this.dispatchEvent(
           new CustomEvent('workflow-advanced', {
@@ -393,7 +400,8 @@ export class WorkflowPanel extends LitElement {
         { method: 'DELETE' },
       );
 
-      if (response.ok) {
+      if (!response.ok) throw new Error('Workflow request failed (' + response.status + ')');
+      {
         this.activeWorkflow = await response.json();
         this.dispatchEvent(
           new CustomEvent('workflow-cancelled', {
@@ -436,7 +444,7 @@ export class WorkflowPanel extends LitElement {
     }
 
     // Check if review is approved before allowing workflow submission
-    const canSubmit = this.review?.status === 'approved';
+    const canSubmit = this.review?.status.toLowerCase() === 'approved' && !!this.contentPath;
 
     return html`
       <div class="panel">
@@ -448,13 +456,15 @@ export class WorkflowPanel extends LitElement {
           !canSubmit
             ? html`
                 <div class="info-box">
-                  Content must be approved before submitting to an AEM workflow.
+                  Approve the review and deploy the draft before starting an Author workflow.
                   ${this.review ? html`Current status: <strong>${this.review.status}</strong>` : ''}
                 </div>
               `
             : ''
         }
 
+        ${this.failure ? html`<div role="alert">${this.failure}</div>` : ''}
+        <p>${this.contentPath || 'No verified Author draft yet'}</p>
         <div class="workflow-selector">
           <label class="selector-label">Select Workflow</label>
           <div class="workflow-cards">
@@ -509,12 +519,15 @@ export class WorkflowPanel extends LitElement {
   private renderWorkflowStatus() {
     if (!this.activeWorkflow) return '';
 
+    if (this.activeWorkflow.metadata?.realAem) {
+      return html`<p role="status">Submitted to AEM Author. Track and manage the workflow in the AEM Inbox.</p>`;
+    }
     const progress = ((this.activeWorkflow.currentStepIndex + 1) / this.activeWorkflow.steps.length) * 100;
 
     return html`
       <div class="panel">
         <div class="panel-header">
-          <span class="panel-title">Workflow Status</span>
+          <span class="panel-title">Local simulation</span>
           <span class="status-badge status-${this.activeWorkflow.status}"> ${this.activeWorkflow.status} </span>
         </div>
 

@@ -118,7 +118,7 @@ public class LlmService {
         return switch (llmProvider.toLowerCase()) {
             case "openai" -> generateWithOpenAI(prompt);
             case "anthropic" -> generateWithAnthropic(prompt);
-            case "ollama" -> generateWithOllama(prompt);
+            case "ollama" -> generateWithOllama(prompt, false);
             default -> throw new IllegalArgumentException("Unknown LLM provider: " + llmProvider);
         };
     }
@@ -189,14 +189,14 @@ public class LlmService {
     /**
      * Generate using Ollama API (local).
      */
-    private String generateWithOllama(String prompt) {
+    private String generateWithOllama(String prompt, boolean structured) {
         log.debug("Calling Ollama API with model: {}", ollamaModel);
 
-        Map<String, Object> request = Map.of(
-            "model", ollamaModel,
-            "prompt", prompt,
-            "stream", false
-        );
+        Map<String, Object> request = new java.util.HashMap<>();
+        request.put("model", ollamaModel);
+        request.put("prompt", prompt);
+        request.put("stream", false);
+        if (structured) request.put("format", "json");
 
         try {
             String response = restClient.post()
@@ -281,7 +281,8 @@ public class LlmService {
         String jsonPrompt = prompt + "\n\nRespond with valid JSON only, no markdown or explanation. " +
             "The response should be parseable as: " + targetClass.getSimpleName();
 
-        String response = generate(jsonPrompt);
+        String response = isEnabled() && "ollama".equalsIgnoreCase(llmProvider)
+            ? generateWithOllama(jsonPrompt, true) : generate(jsonPrompt);
 
         // Clean up response - remove markdown code blocks if present
         response = cleanJsonResponse(response);

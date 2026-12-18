@@ -128,7 +128,7 @@ For deterministic demo content (useful for screenshots and visual tests), open:
 |----------|--------|-------------|
 | `/demo/governance/check` | POST | Run governance checks |
 | `/demo/component-schema` | GET | Component schema |
-| `/demo/dam-assembly` | POST | DAM assembly suggestions |
+| `/demo/dam-assembly` | GET | DAM assembly suggestions |
 | `/demo/personalize` | POST | Persona variations |
 | `/demo/localize` | POST | Localized variants |
 | `/demo/xf` | POST | Experience fragment suggestions |

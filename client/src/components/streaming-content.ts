@@ -72,6 +72,7 @@ interface AgUiEvent {
   timestamp: number;
   data: {
     runId: string;
+    planner?: string;
     // Step data
     stepId?: string;
     stepIndex?: number;
@@ -657,6 +658,7 @@ export class StreamingContent extends LitElement {
   @property({ type: String }) prompt = '';
 
   @state() private status: 'idle' | 'streaming' | 'completed' | 'error' = 'idle';
+  @state() private planner = '';
   @state() private currentField = '';
   @state() private content: Partial<ContentSuggestion> = {};
   @state() private error = '';
@@ -712,6 +714,7 @@ export class StreamingContent extends LitElement {
 
     const params = new URLSearchParams({
       input: prompt,
+      useAi: 'true',
       ...(this.componentType && { componentType: this.componentType }),
     });
 
@@ -1020,6 +1023,7 @@ export class StreamingContent extends LitElement {
       // COMPLETION EVENTS
       // ═══════════════════════════════════════════════════════════
       case 'RUN_FINISHED':
+        this.planner = data.planner || '';
         this.status = 'completed';
         this.progress = 100;
         this.eventSource?.close();
@@ -1079,6 +1083,7 @@ export class StreamingContent extends LitElement {
   private reset() {
     this.status = 'idle';
     this.currentField = '';
+    this.planner = '';
     this.content = {};
     this.error = '';
     this.progress = 0;
@@ -1095,7 +1100,7 @@ export class StreamingContent extends LitElement {
    */
   private retry() {
     if (this.prompt) {
-      this.startStreaming(this.prompt, this.componentType);
+      this.startStreaming(this.prompt, this.componentType, this.useAdvanced);
     }
   }
 
@@ -1117,7 +1122,7 @@ export class StreamingContent extends LitElement {
    */
   private regenerate() {
     if (this.prompt) {
-      this.startStreaming(this.prompt, this.componentType);
+      this.startStreaming(this.prompt, this.componentType, this.useAdvanced);
     }
   }
 
@@ -1132,7 +1137,7 @@ export class StreamingContent extends LitElement {
         ${this.governanceResult ? this.renderGovernanceResult() : ''}
         ${this.hitlInterrupt ? this.renderHitlPanel() : ''} ${this.toolCalls.length > 0 ? this.renderToolCalls() : ''}
         ${this.status === 'streaming' || this.status === 'completed' ? this.renderContent() : ''}
-        ${this.status === 'completed' ? this.renderActions() : ''}
+        ${this.status === 'completed' && this.prompt ? this.renderActions() : ''}
       </div>
     `;
   }
@@ -1150,6 +1155,7 @@ export class StreamingContent extends LitElement {
         <div class="stream-status">
           <span class="status-dot ${this.status}"></span>
           <span>${statusText[this.status]}</span>
+          ${this.planner ? html`<span>${this.planner === 'llm' ? 'Language model' : 'Brand template'}</span>` : ''}
           ${
             this.useAdvanced
               ? html`
@@ -1315,50 +1321,7 @@ export class StreamingContent extends LitElement {
   }
 
   private renderHitlPanel() {
-    if (!this.hitlInterrupt) return '';
-
-    if (this.hitlInterrupt.resolved) {
-      return html`
-        <div class="hitl-panel">
-          <div class="hitl-resolved">
-            <span>✓</span>
-            <span>Approved - Continuing workflow...</span>
-          </div>
-        </div>
-      `;
-    }
-
-    return html`
-      <div class="hitl-panel">
-        <div class="hitl-header">
-          <span class="hitl-icon">👁️</span>
-          <span class="hitl-title">${this.hitlInterrupt.title}</span>
-        </div>
-        <p class="hitl-description">${this.hitlInterrupt.description}</p>
-        <div class="hitl-actions">
-          ${this.hitlInterrupt.options.map(
-            (option) => html`
-              <button class="hitl-btn ${option.style}" @click=${() => this.handleHitlAction(option.id)}>
-                ${option.label}
-              </button>
-            `,
-          )}
-        </div>
-      </div>
-    `;
-  }
-
-  private handleHitlAction(actionId: string) {
-    this.dispatchEvent(
-      new CustomEvent('hitl-action', {
-        detail: {
-          interruptId: this.hitlInterrupt?.interruptId,
-          action: actionId,
-        },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    return html`<div class="hitl-panel">Simulated approval event. Nothing was submitted or published.</div>`;
   }
 
   private renderIdleState() {
@@ -1436,7 +1399,7 @@ export class StreamingContent extends LitElement {
     return html`
       <div class="actions">
         <button class="action-btn secondary" @click=${this.regenerate}>Regenerate</button>
-        <button class="action-btn primary" @click=${this.acceptContent}>Accept Content</button>
+        ${this.useAdvanced ? '' : html`<button class="action-btn primary" @click=${this.acceptContent}>Accept Content</button>`}
       </div>
     `;
   }

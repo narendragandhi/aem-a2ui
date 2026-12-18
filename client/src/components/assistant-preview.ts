@@ -1,3 +1,4 @@
+import { previewUrl } from '../lib/preview-url.js';
 import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { ContentSuggestion } from '../lib/types';
@@ -1657,7 +1658,7 @@ export class AssistantPreview extends LitElement {
               ? html`
                   <div class="preview-actions">
                     <button class="edit-toggle ${this.editMode ? 'active' : ''}" @click=${() => this.toggleEditMode()}>
-                      ${this.editMode ? '&#x2714; Editing' : '&#x270F; Edit'}
+                      ${this.editMode ? '✓ Editing' : '✎ Edit'}
                     </button>
                     <button class="preview-action-btn" @click=${() => this.copyToClipboard('html')}>Copy HTML</button>
                     <button class="preview-action-btn" @click=${() => this.copyToClipboard('json')}>Copy JSON</button>
@@ -1837,11 +1838,11 @@ export class AssistantPreview extends LitElement {
           <div class="component-preview breadcrumb-preview">
             ${this.renderEditableField('title', content.title || 'Breadcrumb Navigation', 'h3')}
             <nav class="breadcrumb-nav">
-              <a href="#" class="breadcrumb-item">Home</a>
+              <span class="breadcrumb-item" title="Sample text in layout preview" style="cursor:default">Home</span>
               <span class="breadcrumb-separator">›</span>
-              <a href="#" class="breadcrumb-item">Products</a>
+              <span class="breadcrumb-item" title="Sample text in layout preview" style="cursor:default">Products</span>
               <span class="breadcrumb-separator">›</span>
-              <a href="#" class="breadcrumb-item">Category</a>
+              <span class="breadcrumb-item" title="Sample text in layout preview" style="cursor:default">Category</span>
               <span class="breadcrumb-separator">›</span>
               <span class="breadcrumb-item current">${content.subtitle || 'Current Page'}</span>
             </nav>
@@ -1899,11 +1900,11 @@ export class AssistantPreview extends LitElement {
             <div class="nav-bar">
               <div class="nav-logo">${content.title || 'Acme Corp'}</div>
               <nav class="nav-links">
-                <a href="#" class="nav-link">Products</a>
-                <a href="#" class="nav-link">Solutions</a>
-                <a href="#" class="nav-link">Pricing</a>
-                <a href="#" class="nav-link">About</a>
-                <a href="#" class="nav-link">Contact</a>
+                <span class="nav-link" title="Sample text in layout preview" style="cursor:default">Products</span>
+                <span class="nav-link" title="Sample text in layout preview" style="cursor:default">Solutions</span>
+                <span class="nav-link" title="Sample text in layout preview" style="cursor:default">Pricing</span>
+                <span class="nav-link" title="Sample text in layout preview" style="cursor:default">About</span>
+                <span class="nav-link" title="Sample text in layout preview" style="cursor:default">Contact</span>
               </nav>
             </div>
           </div>
@@ -1915,27 +1916,27 @@ export class AssistantPreview extends LitElement {
             <div class="footer-grid">
               <div class="footer-section">
                 <h4>Products</h4>
-                <a href="#" class="footer-link">Enterprise</a>
-                <a href="#" class="footer-link">Small Business</a>
-                <a href="#" class="footer-link">Developers</a>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Enterprise</span>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Small Business</span>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Developers</span>
               </div>
               <div class="footer-section">
                 <h4>Company</h4>
-                <a href="#" class="footer-link">About Us</a>
-                <a href="#" class="footer-link">Careers</a>
-                <a href="#" class="footer-link">Press</a>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">About Us</span>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Careers</span>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Press</span>
               </div>
               <div class="footer-section">
                 <h4>Resources</h4>
-                <a href="#" class="footer-link">Documentation</a>
-                <a href="#" class="footer-link">Blog</a>
-                <a href="#" class="footer-link">Support</a>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Documentation</span>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Blog</span>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Support</span>
               </div>
               <div class="footer-section">
                 <h4>Legal</h4>
-                <a href="#" class="footer-link">Privacy</a>
-                <a href="#" class="footer-link">Terms</a>
-                <a href="#" class="footer-link">Cookies</a>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Privacy</span>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Terms</span>
+                <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Cookies</span>
               </div>
             </div>
           </div>
@@ -2023,10 +2024,10 @@ export class AssistantPreview extends LitElement {
           <div class="component-preview social-preview">
             ${this.renderEditableField('title', content.title || 'Share This Page', 'h3')}
             <div class="social-buttons">
-              <a href="#" class="social-btn facebook">f</a>
-              <a href="#" class="social-btn twitter">𝕏</a>
-              <a href="#" class="social-btn linkedin">in</a>
-              <a href="#" class="social-btn instagram">📷</a>
+              <span class="social-btn facebook" title="Sample text in layout preview" style="cursor:default">f</span>
+              <span class="social-btn twitter" title="Sample text in layout preview" style="cursor:default">𝕏</span>
+              <span class="social-btn linkedin" title="Sample text in layout preview" style="cursor:default">in</span>
+              <span class="social-btn instagram" title="Sample text in layout preview" style="cursor:default">📷</span>
             </div>
           </div>
         `;
@@ -2174,6 +2175,10 @@ export class AssistantPreview extends LitElement {
       case 'h3':
         return html`<h3 class="${editableClass} ${className}" @click=${() => this.startEditing(field)}>${content}</h3>`;
       case 'a':
+        if (!this.editMode) {
+          return html`<a class=${className} href=${previewUrl(this.appliedContent?.ctaUrl)}
+            target="_blank" rel="noopener noreferrer">${content}</a>`;
+        }
         return html`<a
           class="${editableClass} ${className}"
           @click=${(e: Event) => {

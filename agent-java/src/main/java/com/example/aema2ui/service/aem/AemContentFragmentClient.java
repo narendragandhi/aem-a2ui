@@ -264,24 +264,23 @@ public class AemContentFragmentClient {
      * Update a Content Fragment
      */
     public void updateContentFragment(String path, Map<String, Object> data) {
-        try {
-            Map<String, Object> requestBody = new HashMap<>();
-            Map<String, Object> content = new HashMap<>();
-            
-            data.forEach((key, value) -> 
-                content.put(key, Map.of(
-                    "jcr:primaryType", "nt:unstructured",
-                    "value", value != null ? value.toString() : ""
-                )));
-            
-            requestBody.put("jcr:content/data/master", content);
-            
-            httpClient.post(path, requestBody);
-            log.info("Updated Content Fragment: {}", path);
-        } catch (Exception e) {
-            log.error("Failed to update Content Fragment: {}", path, e);
-            throw new RuntimeException("Failed to update Content Fragment: " + e.getMessage(), e);
+        if (path == null || !path.matches("/content/dam(?:/[A-Za-z0-9_-]+)+")) {
+            throw new IllegalArgumentException("Invalid DAM fragment path");
         }
+        String master = path + "/jcr:content/data/master";
+        httpClient.get(master + ".json");
+        Map<String, String> fields = new HashMap<>();
+        data.forEach((key, value) -> {
+            if (!key.matches("[A-Za-z0-9_-]+")) throw new IllegalArgumentException("Invalid field name");
+            if (value != null) fields.put("./" + key, value.toString());
+        });
+        httpClient.postForm(master, fields);
+        JsonNode saved = httpClient.get(master + ".json");
+        fields.forEach((key, value) -> {
+            if (!value.equals(saved.path(key.substring(2)).asText())) {
+                throw new IllegalStateException("Fragment field did not match after update: " + key);
+            }
+        });
     }
 
     /**

@@ -496,20 +496,10 @@ export class BulkGenerator extends LitElement {
 
     const data = await response.json();
 
-    // Extract first suggestion or create mock
-    const suggestion: ContentSuggestion = {
-      id: `bulk-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      title: data.artifacts?.[0]?.parts?.[0]?.data?.title || 'Generated Title',
-      description: data.artifacts?.[0]?.parts?.[0]?.data?.description || 'Generated description for this component.',
-      ctaText: data.artifacts?.[0]?.parts?.[0]?.data?.ctaText || 'Learn More',
-      ctaUrl: data.artifacts?.[0]?.parts?.[0]?.data?.ctaUrl || '#',
-      imageUrl:
-        data.artifacts?.[0]?.parts?.[0]?.data?.imageUrl ||
-        'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800',
-      componentType,
-    };
-
-    return suggestion;
+    const raw = data.artifacts?.[0]?.parts?.[0]?.data;
+    const draft = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!draft?.title) throw new Error('The agent returned no usable draft.');
+    return { ...draft, id: draft.id || crypto.randomUUID(), componentType };
   }
 }
 

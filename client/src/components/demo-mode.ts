@@ -207,7 +207,7 @@ export class DemoMode extends LitElement {
   }
 
   private triggerRandomAction() {
-    const actions = ['chat', 'reaction', 'comment'];
+    const actions = ['chat', 'reaction'];
     const action = actions[Math.floor(Math.random() * actions.length)];
     const activeUser = this.users.find((u) => this.activeUsers.has(u.id));
 
@@ -226,7 +226,7 @@ export class DemoMode extends LitElement {
       <div class="demo-controls">
         <div class="demo-title">
           🏭 Demo Mode
-          <span class="demo-badge">LIVE</span>
+          <span class="demo-badge">SIMULATED</span>
         </div>
 
         <div class="simulated-users">
@@ -252,7 +252,7 @@ export class DemoMode extends LitElement {
           this.enabled
             ? html`
                 <div class="actions">
-                  <button class="action-btn" @click=${() => this.triggerRandomAction()} title="Send demo message">
+                  <button class="action-btn" @click=${() => this.triggerRandomAction()} title="Send sample chat or reaction" ?disabled=${!this.activeUsers.size}>
                     💬
                   </button>
                   <button

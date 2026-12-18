@@ -234,17 +234,10 @@ export class ReviewPanel extends LitElement {
 
   @state() private review: Review | null = null;
   @state() private loading = false;
-  @state() private showStartForm = false;
-
-  connectedCallback() {
-    super.connectedCallback();
-    if (this.contentId) {
-      this.loadReview();
-    }
-  }
+  @state() private failure = '';
 
   updated(changedProperties: Map<string, unknown>) {
-    if (changedProperties.has('contentId') && this.contentId) {
+    if ((changedProperties.has('contentId') || changedProperties.has('content')) && this.contentId) {
       this.loadReview();
     }
   }
@@ -252,14 +245,22 @@ export class ReviewPanel extends LitElement {
   private async loadReview() {
     if (!this.contentId) return;
 
+    this.failure = '';
     this.loading = true;
     try {
-      const response = await fetch(`${API_BASE}/reviews?contentId=${this.contentId}`);
-      if (response.ok) {
+      const id = this.contentId;
+      this.review = null;
+      const response = await fetch(`${API_BASE}/reviews?contentId=${encodeURIComponent(id)}`);
+      if (!response.ok) throw new Error('Review request failed (' + response.status + ')');
+      {
         const reviews: Review[] = await response.json();
-        this.review = reviews.length > 0 ? reviews[0] : null;
+        if (id !== this.contentId) return;
+        const fields = ['title', 'subtitle', 'description', 'ctaText', 'ctaUrl', 'price', 'imageUrl', 'componentType'] as const;
+        this.review = reviews.find(r => fields.every(key => (r.content?.[key] ?? '') === (this.content?.[key] ?? ''))) ?? null;
+        if (this.review) this.dispatchReviewEvent('review-loaded', this.review);
       }
     } catch (error) {
+      this.failure = String(error);
       console.error('Failed to load review:', error);
     } finally {
       this.loading = false;
@@ -269,6 +270,7 @@ export class ReviewPanel extends LitElement {
   private async startReview() {
     if (!this.content || !this.contentId) return;
 
+    this.failure = '';
     this.loading = true;
     try {
       const response = await fetch(`${API_BASE}/reviews`, {
@@ -285,13 +287,14 @@ export class ReviewPanel extends LitElement {
         }),
       });
 
-      if (response.ok) {
+      if (!response.ok) throw new Error('Review request failed (' + response.status + ')');
+      {
         const review = (await response.json()) as Review;
         this.review = review;
-        this.showStartForm = false;
         this.dispatchReviewEvent('review-started', review);
       }
     } catch (error) {
+      this.failure = String(error);
       console.error('Failed to start review:', error);
     } finally {
       this.loading = false;
@@ -301,6 +304,7 @@ export class ReviewPanel extends LitElement {
   private async approveReview() {
     if (!this.review) return;
 
+    this.failure = '';
     this.loading = true;
     try {
       const response = await fetch(`${API_BASE}/reviews/${this.review.id}/approve`, {
@@ -309,12 +313,14 @@ export class ReviewPanel extends LitElement {
         body: JSON.stringify({ approvedBy: this.currentUserName }),
       });
 
-      if (response.ok) {
+      if (!response.ok) throw new Error('Review request failed (' + response.status + ')');
+      {
         const review = (await response.json()) as Review;
         this.review = review;
         this.dispatchReviewEvent('review-approved', review);
       }
     } catch (error) {
+      this.failure = String(error);
       console.error('Failed to approve review:', error);
     } finally {
       this.loading = false;
@@ -327,6 +333,7 @@ export class ReviewPanel extends LitElement {
     const reason = prompt('Please provide a reason for rejection:');
     if (!reason) return;
 
+    this.failure = '';
     this.loading = true;
     try {
       const response = await fetch(`${API_BASE}/reviews/${this.review.id}/reject`, {
@@ -335,12 +342,14 @@ export class ReviewPanel extends LitElement {
         body: JSON.stringify({ rejectedBy: this.currentUserName, reason }),
       });
 
-      if (response.ok) {
+      if (!response.ok) throw new Error('Review request failed (' + response.status + ')');
+      {
         const review = (await response.json()) as Review;
         this.review = review;
         this.dispatchReviewEvent('review-rejected', review);
       }
     } catch (error) {
+      this.failure = String(error);
       console.error('Failed to reject review:', error);
     } finally {
       this.loading = false;
@@ -353,6 +362,7 @@ export class ReviewPanel extends LitElement {
     const reason = prompt('What changes are needed?');
     if (!reason) return;
 
+    this.failure = '';
     this.loading = true;
     try {
       const response = await fetch(`${API_BASE}/reviews/${this.review.id}/request-changes`, {
@@ -361,12 +371,14 @@ export class ReviewPanel extends LitElement {
         body: JSON.stringify({ requestedBy: this.currentUserName, reason }),
       });
 
-      if (response.ok) {
+      if (!response.ok) throw new Error('Review request failed (' + response.status + ')');
+      {
         const review = (await response.json()) as Review;
         this.review = review;
         this.dispatchReviewEvent('changes-requested', review);
       }
     } catch (error) {
+      this.failure = String(error);
       console.error('Failed to request changes:', error);
     } finally {
       this.loading = false;
@@ -425,6 +437,8 @@ export class ReviewPanel extends LitElement {
       `;
     }
 
+    if (this.failure) return html`<div role="alert">${this.failure}
+      <button @click=${this.loadReview}>Reload review</button></div>`;
     if (!this.review) {
       return html`
         <div class="panel">

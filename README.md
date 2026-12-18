@@ -4,17 +4,30 @@ An AI-powered content assistant for Adobe Experience Manager (AEM) that demonstr
 
 ## Project Overview
 
-This project is a sophisticated prototype of an AI-powered authoring assistant for Adobe Experience Manager (AEM). It showcases a "Brand-Aware AI" capable of generating content that strictly adheres to predefined brand guidelines.
+Authors can generate and edit drafts, check them against configured brand rules and inspect the saved results in AEM Author.
 
-### Implementation status (verified 2026-12-13)
+### Implementation status (verified 2026-12-14)
 
-- Java agent: 92/92 tests pass; starts on port 10003.
+- Java agent: 102/102 tests pass; starts on port 10003.
 - AEM SDK: connected to local Author (`/aem/health` = `CONNECTED`); `/dam/search` returns real assets.
 - Streaming: `/stream/advanced` emits lifecycle, text, tool-call, state, custom and HITL events, ending in `RUN_FINISHED`.
 - Generation: direct LLM HTTP (OpenAI/Anthropic/Ollama) with deterministic brand-template fallback. Embabel is used only for the optional Jev review action, not the main generation path.
 - DAM tool calls in the advanced stream use the real AEM QueryBuilder when connected and the mock list otherwise; the result reports `source: aem|mock`.
 - A2UI: the Lit client renders the first Java `/tasks` suggestion as an editable form. Apply updates the preview and records a version. Try Again requests a new draft. Other variations use suggestion cards.
 - Universal Editor extension: builds locally; not deployed (requires Adobe Developer Console credentials).
+
+### Local Author demo
+
+Open [Campaign studio](http://localhost:5173/?campaign=1) to turn a hiking brief into three to five editable WKND teasers. Pick DAM images, check copy and submit a new unpublished page for in-app review. See [setup and live checks](docs/LIVE-TESTS.md).
+
+Open [the assistant](http://localhost:5173/) with the Java agent, Ollama and WKND Author running.
+**Apply** changes the preview and records a version. **Review & Push Changes** opens
+the destination field. **Deploy Component** creates a unique child page under the
+selected WKND parent using a WKND teaser, then verifies the saved fields. Use
+**Open draft in Author** to inspect it. This operation leaves the page unpublished.
+It does not install component code or upload external images.
+
+See [live verification](docs/LIVE-TESTS.md) for setup, cleanup and test coverage.
 
 **Core Technologies:**
 
@@ -158,7 +171,7 @@ extension that surfaces the AEM A2UI assistant inside the AEM Universal Editor r
 
 - **Extension point:** `universal-editor/ui/1` (see `src/universal-editor-ui-1/ext.config.yaml`)
 - **`web-src/index.html`** registers the extension via `@adobe/uix-guest` and posts events over a `BroadcastChannel`
-- **`web-src/panel.html`** is the rail host: it `attach()`es to the host page and iframes the Java agent's `/extension-panel` endpoint
+- **`web-src/panel.html`** attaches to the host and embeds Campaign studio at `AI_CLIENT_URL` (default `http://localhost:5173`).
 - **`actions/`** are OpenWhisk runtime actions (`generate`, `suggest`) that call the Java agent at `AI_AGENT_URL`
 
 **Build and test locally:**
@@ -177,8 +190,7 @@ statically for local testing (e.g. `python3 -m http.server`). The registration p
 `panel.html` shows an error state if no host page is connected.
 
 **Verified 2026-12-13:** `npm install`, `npm run build` (2 actions + web assets), and
-`npm run lint` (0 errors, 6 JSDoc warnings) all pass. The client app does not yet handle
-the `ue-event` postMessages relayed by the panel.
+`npm run lint` (0 errors, 6 JSDoc warnings) all pass. Campaign studio accepts `ue-event` messages from its parent at the configured panel origin. See [local verification](docs/LIVE-TESTS.md).
 
 > **Note:** The extension has not been deployed yet. Deployment requires `aio login` with
 > Adobe Developer Console credentials (`aio app deploy`).

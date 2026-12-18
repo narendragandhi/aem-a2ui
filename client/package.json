@@ -15,7 +15,8 @@
     "format": "prettier --check src/",
     "format:fix": "prettier --write src/",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "test:live": "playwright test --config tests/live/playwright.config.ts"
   },
   "dependencies": {
     "@spectrum-web-components/action-button": "^1.12.2",

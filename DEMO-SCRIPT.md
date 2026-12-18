@@ -57,11 +57,11 @@ Hero banner for summer outdoor furniture sale, 40% off, tropical vibes
 
 **[Click "Apply" on a suggestion]**
 
-> "The right panel shows a live preview exactly as it would appear in AEM."
+> "The right panel previews the draft in the browser."
 
 **[Point to the preview]**
 
-> "This isn't a mockup - it's using the same component structure as AEM Core Components."
+> "Open the draft in Author after deployment to check the actual WKND rendering."
 
 **[Click "Edit" mode if available, or click on the title]**
 
@@ -190,9 +190,9 @@ Summer 2024 outdoor living collection launch
 
 **[Click Deploy tab]**
 
-> "Or deploy directly to AEM with one click"
+> "Review the parent page, then choose Deploy Component to create a new WKND teaser draft."
 
-**[Show connection fields]**
+**[Show the verified Author link. Leave the draft unpublished.]**
 
 ---
 

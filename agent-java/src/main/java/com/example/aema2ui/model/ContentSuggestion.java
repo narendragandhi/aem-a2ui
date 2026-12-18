@@ -57,7 +57,11 @@ public class ContentSuggestion {
     private String styleClass;
 
     @JsonPropertyDescription("SEO metadata as a JSON object")
-    private String seo;
+    private Object seo;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String generationSource;
 
     @JsonPropertyDescription("SEO score (0-100)")
     private Integer seoScore;

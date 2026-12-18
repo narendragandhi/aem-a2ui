@@ -70,13 +70,13 @@ export class PageBuilder extends LitElement {
   static styles = css`
     :host {
       display: block;
-      height: 100%;
+      height: auto;
     }
 
     .page-builder {
       display: flex;
       flex-direction: column;
-      height: 100%;
+      height: auto;
       background: var(--spectrum-gray-100, #f5f5f5);
     }
 
@@ -354,10 +354,7 @@ export class PageBuilder extends LitElement {
     }
 
     .add-menu {
-      position: absolute;
-      bottom: 100%;
-      left: 0;
-      right: 0;
+      position: relative;
       background: white;
       border: 1px solid var(--spectrum-gray-300, #e0e0e0);
       border-radius: 8px;
@@ -644,7 +641,7 @@ export class PageBuilder extends LitElement {
             }
 
             <div class="builder-actions">
-              <sp-button variant="secondary" @click=${() => (this.selectedTemplate = null)}>
+              <sp-button variant="secondary" @click=${() => { this.reset(); this.notifySectionsChanged(); }}>
                 Change Template
               </sp-button>
               <button
@@ -847,36 +844,40 @@ export class PageBuilder extends LitElement {
     this.notifySectionsChanged();
   }
 
-  private async generateAllContent() {
+  private generateAllContent() {
     this.generating = true;
+    this.sections = this.sections.map(section => ({ ...section, status: 'empty' }));
+    this.generateNext();
+  }
 
-    // Generate content for each section sequentially
-    for (let i = 0; i < this.sections.length; i++) {
-      this.sections = this.sections.map((s, idx) => (idx === i ? { ...s, status: 'generating' as const } : s));
-
-      // Notify parent of status change
-      this.notifySectionsChanged();
-
-      // Dispatch event to generate content
-      const prompt = `${this.sections[i].type} component for: ${this.pageDescription || 'a professional business page'}`;
-
-      this.dispatchEvent(
-        new CustomEvent('generate-section', {
-          detail: {
-            sectionId: this.sections[i].id,
-            sectionIndex: i,
-            componentType: this.sections[i].type,
-            prompt,
-            pageContext: this.pageDescription,
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-
-      // Wait a bit between sections to avoid overwhelming the API
-      await new Promise((resolve) => setTimeout(resolve, 500));
+  // Each stream has one modal. Advance only after the author accepts the current section.
+  private generateNext() {
+    const index = this.sections.findIndex(section => section.status === 'empty');
+    if (index === -1) {
+      this.generating = false;
+      return;
     }
+    const section = this.sections[index];
+    this.sections = this.sections.map(item => item === section ? { ...item, status: 'generating' } : item);
+    this.notifySectionsChanged();
+    this.dispatchEvent(new CustomEvent('generate-section', {
+      detail: {
+        sectionId: section.id,
+        sectionIndex: index,
+        componentType: section.type,
+        prompt: `${section.type} component for: ${this.pageDescription || 'a professional business page'}`,
+        pageContext: this.pageDescription,
+      },
+      bubbles: true,
+      composed: true,
+    }));
+  }
+
+  public cancelGeneration() {
+    this.generating = false;
+    this.sections = this.sections.map(item => item.status === 'generating'
+      ? { ...item, status: item.content ? 'ready' : 'empty' } : item);
+    this.notifySectionsChanged();
   }
 
   // Public method to update section content
@@ -886,6 +887,10 @@ export class PageBuilder extends LitElement {
     // Notify parent of changes
     this.notifySectionsChanged();
 
+    if (this.generating && this.sections.some(section => section.status === 'empty')) {
+      this.generateNext();
+      return;
+    }
     // Check if all done
     if (this.sections.every((s) => s.status === 'ready')) {
       this.generating = false;
@@ -907,6 +912,7 @@ export class PageBuilder extends LitElement {
   // Public method to reset
   public reset() {
     this.selectedTemplate = null;
+    this.showAddMenu = false;
     this.sections = [];
     this.generating = false;
     this.pageDescription = '';

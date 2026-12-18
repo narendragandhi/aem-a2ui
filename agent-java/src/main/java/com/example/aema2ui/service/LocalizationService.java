@@ -57,21 +57,16 @@ public class LocalizationService {
             );
 
         try {
-            String response = llmService.generate(prompt);
-            // Best-effort: reuse original and append response if JSON parse fails.
-            ContentSuggestion translated = copyBase(content);
-            Map<String, String> fields = JsonHelper.tryParseMap(response);
-            if (fields != null) {
-                translated.setTitle(fields.getOrDefault("title", content.getTitle()));
-                translated.setSubtitle(fields.getOrDefault("subtitle", content.getSubtitle()));
-                translated.setDescription(fields.getOrDefault("description", content.getDescription()));
-                translated.setCtaText(fields.getOrDefault("ctaText", content.getCtaText()));
-            } else {
-                translated.setTitle(content.getTitle());
-                translated.setSubtitle(content.getSubtitle());
-                translated.setDescription(content.getDescription());
-                translated.setCtaText(content.getCtaText());
+            ContentSuggestion fields = llmService.generateObject(prompt, ContentSuggestion.class);
+            if (fields == null || fields.getTitle() == null || fields.getTitle().isBlank()) {
+                return stubTranslate(content, language);
             }
+            ContentSuggestion translated = copyBase(content);
+            translated.setGenerationSource("llm");
+            translated.setTitle(fields.getTitle());
+            translated.setSubtitle(fields.getSubtitle());
+            translated.setDescription(fields.getDescription());
+            translated.setCtaText(fields.getCtaText());
             return translated;
         } catch (Exception e) {
             return stubTranslate(content, language);
@@ -80,6 +75,7 @@ public class LocalizationService {
 
     private ContentSuggestion stubTranslate(ContentSuggestion content, String language) {
         ContentSuggestion translated = copyBase(content);
+        translated.setGenerationSource("untranslated");
         translated.setTitle(tag(content.getTitle(), language));
         translated.setSubtitle(tag(content.getSubtitle(), language));
         translated.setDescription(tag(content.getDescription(), language));
@@ -110,22 +106,5 @@ public class LocalizationService {
             return value;
         }
         return "[" + language + "] " + value;
-    }
-
-    /**
-     * Minimal JSON helper to parse flat string map responses.
-     */
-    static class JsonHelper {
-        @SuppressWarnings("unchecked")
-        /**
-         * Attempt to parse a flat JSON map from a string.
-         */
-        static Map<String, String> tryParseMap(String json) {
-            try {
-                return new com.fasterxml.jackson.databind.ObjectMapper().readValue(json, Map.class);
-            } catch (Exception ignored) {
-                return null;
-            }
-        }
     }
 }

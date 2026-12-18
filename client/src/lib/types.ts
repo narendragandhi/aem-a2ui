@@ -1,4 +1,5 @@
 export interface ContentSuggestion {
+  generationSource?: 'llm' | 'template' | 'template-fallback';
   id: string;
   title: string;
   subtitle?: string;

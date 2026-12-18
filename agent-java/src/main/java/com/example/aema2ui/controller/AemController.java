@@ -171,6 +171,37 @@ public class AemController {
         }
     }
 
+    public record DraftRequest(String parentPath, ContentSuggestion suggestion) {}
+
+    /** Create a fresh author draft. Deployment never overwrites a site page or activates it. */
+    @PostMapping("/components/deploy")
+    public ResponseEntity<Map<String, Object>> deployComponent(@RequestBody DraftRequest request) {
+        String parent = request.parentPath();
+        ContentSuggestion draft = request.suggestion();
+        if (parent == null || !parent.matches("/content/wknd(?:/[a-zA-Z0-9_-]+)+")
+                || draft == null || draft.getTitle() == null || draft.getTitle().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Choose a WKND parent page and provide a title."));
+        }
+        if (!aemHttpClient.isConnected()) {
+            return ResponseEntity.status(503).body(Map.of("error", "AEM Author is disconnected."));
+        }
+        BrandValidationResult validation = validateBrand(draft, null);
+        if (validation != null && validation.hasErrors()) {
+            return ResponseEntity.unprocessableEntity().body(Map.of("error", "Brand validation failed", "validation", validation));
+        }
+        try {
+            Map<String, Object> mapped = mappingService.mapSuggestion(draft, draft.getComponentType());
+            String page = aemContentClient.createTeaserDraft(parent, mapped);
+            return ResponseEntity.ok(Map.of("success", true, "path", page,
+                "componentPath", page + "/jcr:content/root/container/teaser",
+                "aemUrl", aemConfig.getAuthorUrl() + "/editor.html" + page + ".html"));
+        } catch (RuntimeException ex) {
+            log.warn("Draft creation or verification failed under {}", parent, ex);
+            return ResponseEntity.status(502).body(Map.of("error",
+                "Could not verify the draft. Check the WKND parent page, template and Author permissions before retrying."));
+        }
+    }
+
     /**
      * Apply a content suggestion to an existing component path.
      */

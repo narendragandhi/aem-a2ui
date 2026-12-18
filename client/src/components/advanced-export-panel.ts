@@ -25,7 +25,7 @@ import {
   generateClientLibContentXml,
   generateBaseClientLib,
 } from '../lib/aem-clientlibs.js';
-import { createDeployService, AemDeployService } from '../services/aem-deploy.js';
+
 import { logger } from '../services/logger.js';
 
 type ExportTab = 'package' | 'xf' | 'styles' | 'dialog' | 'clientlib' | 'deploy';
@@ -325,13 +325,6 @@ export class AdvancedExportPanel extends LitElement {
 
   // Dialog options
   @state() private dialogFormat: 'xml' | 'json' = 'xml';
-
-  // Deploy options
-  @state() private deployPath = '/content/aem-component-factory/components';
-  @state() private deployUsername = 'admin';
-  @state() private deployPassword = 'admin';
-
-  private deployService: AemDeployService | null = null;
 
   render() {
     return html`
@@ -650,57 +643,16 @@ ${this.dialogFormat === 'xml' ? dialogToXml(dialog) : JSON.stringify(dialogToJso
   }
 
   private renderDeployTab() {
-    return html`
-      <div class="section">
-        <div class="section-title">🚀 Deploy to AEM</div>
-        <div class="form-group">
-          <label>AEM Author URL</label>
-          <input
-            type="text"
-            .value=${this.aemUrl}
-            @input=${(e: Event) => (this.aemUrl = (e.target as HTMLInputElement).value)}
-          />
-        </div>
-        <div class="grid-2">
-          <div class="form-group">
-            <label>Username</label>
-            <input
-              type="text"
-              .value=${this.deployUsername}
-              @input=${(e: Event) => (this.deployUsername = (e.target as HTMLInputElement).value)}
-            />
-          </div>
-          <div class="form-group">
-            <label>Password</label>
-            <input
-              type="password"
-              .value=${this.deployPassword}
-              @input=${(e: Event) => (this.deployPassword = (e.target as HTMLInputElement).value)}
-            />
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Deploy Path</label>
-          <input
-            type="text"
-            .value=${this.deployPath}
-            @input=${(e: Event) => (this.deployPath = (e.target as HTMLInputElement).value)}
-          />
-        </div>
-      </div>
-
-      <div class="actions">
-        <button class="btn btn-success" @click=${this.deployToAem} ?disabled=${this.loading}>
-          ${this.loading ? '⏳ Deploying...' : '🚀 Deploy Content'}
-        </button>
-        <button class="btn btn-secondary" @click=${this.testConnection} ?disabled=${this.loading}>
-          🔗 Test Connection
-        </button>
-      </div>
-    `;
+    return html`<p>Review the destination in Export to AEM before creating a new Author draft.</p>
+      <button class="btn btn-primary" @click=${() => this.dispatchEvent(new Event('open-deploy'))}>
+        Review deployment
+      </button>
+      <button class="btn btn-secondary" @click=${() => this.dispatchEvent(new Event('refresh-author'))}>
+        Check connection
+      </button>
+      <p role="status">${this.aemConnected ? 'Connected to ' + this.aemUrl : 'Author disconnected'}</p>`;
   }
 
-  // Helper methods
   private getVariationIcon(type: string): string {
     const icons: Record<string, string> = {
       web: '🌐',
@@ -843,39 +795,6 @@ ${this.dialogFormat === 'xml' ? dialogToXml(dialog) : JSON.stringify(dialogToJso
     };
     baseLib.files.forEach((f) => (files[f.path] = f.content));
     this.downloadJson(files, 'base-clientlib.json');
-  }
-
-  // Deploy methods
-  private async testConnection() {
-    this.loading = true;
-    this.deployService = createDeployService(this.aemUrl, this.deployUsername, this.deployPassword);
-
-    try {
-      const connected = await this.deployService.checkConnection();
-      this.setStatus(connected ? 'success' : 'error', connected ? 'Connected to AEM!' : 'Connection failed');
-    } catch (error) {
-      this.setStatus('error', 'Connection test failed');
-    } finally {
-      this.loading = false;
-    }
-  }
-
-  private async deployToAem() {
-    if (!this.content) return;
-    this.loading = true;
-    this.deployService = createDeployService(this.aemUrl, this.deployUsername, this.deployPassword);
-
-    try {
-      const result = await this.deployService.deployContent(this.content, {
-        path: `${this.deployPath}/${this.content.id || 'component-' + Date.now()}`,
-      });
-      this.setStatus(result.success ? 'success' : 'error', result.message);
-      logger.info('Deploy result', 'AdvancedExport', result);
-    } catch (error) {
-      this.setStatus('error', 'Deployment failed');
-    } finally {
-      this.loading = false;
-    }
   }
 
   // Utility methods

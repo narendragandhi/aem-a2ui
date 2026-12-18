@@ -502,6 +502,13 @@ export class ContentFragmentPanel extends LitElement {
     }
   }
 
+  private toMasterFields(data: Record<string, unknown>) {
+    return Object.fromEntries(Object.entries(data).map(([name, value]) => {
+      if (value && typeof value === 'object' && 'path' in value) return [name, value.path];
+      return [name, typeof value === 'object' && value ? JSON.stringify(value) : value];
+    }));
+  }
+
   private async saveToAem() {
     if (!this.content || !this.aemConnected) return;
     const model = CF_MODELS.find((m) => m.id === this.selectedModel);
@@ -521,7 +528,7 @@ export class ContentFragmentPanel extends LitElement {
           name: this.content.title || 'fragment',
           folder: '/content/dam/aem-demo/generated',
           model: model?.modelPath,
-          properties: fragment.data,
+          properties: this.toMasterFields(fragment.data),
           content: this.content,
         }),
       });
@@ -530,7 +537,7 @@ export class ContentFragmentPanel extends LitElement {
         const data = await response.json();
         this.savedPath = data.path;
         this.deployStatus = 'success';
-        this.deployMessage = 'Saved successfully';
+        this.deployMessage = 'Saved draft fields in DAM. GraphQL requires a matching installed model.';
         logger.info('Saved Content Fragment to AEM', 'ContentFragment', data);
       } else {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -558,7 +565,7 @@ export class ContentFragmentPanel extends LitElement {
         body: JSON.stringify({
           type: 'fragment',
           path: this.savedPath,
-          properties: fragment.data,
+          properties: this.toMasterFields(fragment.data),
           content: this.content,
         }),
       });

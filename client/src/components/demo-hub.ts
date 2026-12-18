@@ -153,6 +153,7 @@ export class DemoHub extends LitElement {
   @state() private damResult: any = null;
   @state() private personas = 'Executive,Developer,Marketer';
   @state() private personalization: any = null;
+  @state() private translating = false;
   @state() private localization: any = null;
   @state() private xfResult: any = null;
   @state() private componentType = 'hero';
@@ -277,7 +278,9 @@ export class DemoHub extends LitElement {
     return html`
       <div class="row">
         <input class="input" .value=${this.personas} @input=${this.onPersonasInput} />
-        <button class="btn" @click=${this.runPersonalization}>Generate</button>
+        <button class="btn" ?disabled=${this.translating} @click=${this.runPersonalization}>
+          ${this.translating ? 'Translating…' : 'Generate'}
+        </button>
       </div>
       ${
         this.personalization
@@ -408,6 +411,20 @@ export class DemoHub extends LitElement {
   }
 
   private async runPersonalization() {
+    if (this.translating) return;
+    this.translating = true;
+    this.localization = null;
+    this.personalization = null;
+    try {
+      await this.fetchVariants();
+    } catch {
+      this.localization = { error: 'Could not load variants. Check the agent and try again.' };
+    } finally {
+      this.translating = false;
+    }
+  }
+
+  private async fetchVariants() {
     if (!this.content) return;
     const personaList = this.personas
       .split(',')
@@ -418,18 +435,16 @@ export class DemoHub extends LitElement {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: this.content, personas: personaList }),
     });
-    if (response.ok) {
-      this.personalization = await response.json();
-    }
+    if (!response.ok) throw new Error(response.statusText);
+    this.personalization = await response.json();
 
     const localization = await fetch(`${this.agentUrl}/demo/localize`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: this.content, languages: ['es-ES', 'fr-FR'] }),
     });
-    if (localization.ok) {
-      this.localization = await localization.json();
-    }
+    if (!localization.ok) throw new Error(localization.statusText);
+    this.localization = await localization.json();
   }
 
   private async generateXf() {

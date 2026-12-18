@@ -51,7 +51,16 @@ export class SuggestionSurface extends LitElement {
   @property({ attribute: false }) surface?: ReturnType<typeof suggestionSurface>;
   @property() imageUrl = '';
 
+  @property({ type: Boolean }) inline = false;
+
   static styles = css`
+    :host([inline]) form { border: 0; padding: 0; }
+    :host([inline]) div { gap: 16px; }
+    :host([inline]) label { font-weight: 600; font-size: 13px; }
+    :host([inline]) input, :host([inline]) textarea {
+      font-weight: 400; font-size: 15px; line-height: 1.4;
+      border-color: #b9c3bf; padding: 10px; resize: vertical;
+    }
     form {
       padding: 16px;
       border: 1px solid #9996;
@@ -99,6 +108,7 @@ export class SuggestionSurface extends LitElement {
 
   private apply(event: SubmitEvent) {
     event.preventDefault();
+    if (this.inline) return;
     const form = new FormData(event.currentTarget as HTMLFormElement);
     const edits: Partial<Record<Field, string>> = {};
     for (const key of fields) {
@@ -106,6 +116,13 @@ export class SuggestionSurface extends LitElement {
       if (typeof value === 'string' && value !== this.surface?.values.get(key)) edits[key] = value;
     }
     this.dispatchEvent(new CustomEvent('apply-edits', { detail: edits }));
+  }
+
+  private edit(event: Event) {
+    const target = event.target;
+    if (!this.inline || !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
+    if (!fields.some(field => field === target.name)) return;
+    this.dispatchEvent(new CustomEvent('field-change', {detail: {key: target.name, value: target.value}}));
   }
 
   render() {
@@ -150,6 +167,6 @@ export class SuggestionSurface extends LitElement {
         </button>`;
       return nothing;
     };
-    return html`<form @submit=${this.apply}>${draw(surface.root)}</form>`;
+    return html`<form @input=${this.edit} @submit=${this.apply}>${draw(surface.root)}</form>`;
   }
 }

@@ -771,7 +771,7 @@ export class AssetBrowser extends LitElement {
     return html`
       <div class="browser-header">
         <div class="browser-title">
-          <h2>Asset Library</h2>
+          <h2>Sample Asset Library</h2>
           <span class="dam-badge">DAM</span>
         </div>
         <button class="close-button" @click=${this.close}>

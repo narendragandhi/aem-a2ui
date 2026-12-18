@@ -165,9 +165,7 @@ export class AemConnectionStatus extends LitElement {
   @property({ type: Boolean }) connected = false;
   @property({ type: String }) authorUrl = '';
   @property({ type: String }) status = 'disconnected';
-  @property({ type: String }) pagePath = '/content/aem-demo';
-  @property({ type: String }) pageTitle = 'AEM Demo Page';
-  @property({ type: String }) templateName = 'Hero Page Template';
+  @property({ type: Boolean }) canDeploy = false;
   @property({ type: Boolean }) loading = false;
 
   private getStatusClass(): string {
@@ -178,7 +176,7 @@ export class AemConnectionStatus extends LitElement {
   private getStatusText(): string {
     if (this.loading) return 'Connecting...';
     if (this.connected) return 'Connected';
-    return 'Demo Mode';
+    return 'Disconnected';
   }
 
   render() {
@@ -213,19 +211,13 @@ export class AemConnectionStatus extends LitElement {
             <span class="detail-value">${this.authorUrl || 'localhost:4502'}</span>
           </div>
 
-          <div class="page-preview">
-            <div class="detail-label" style="margin-bottom: 8px;">Current Page</div>
-            <div class="page-path">${this.pagePath}</div>
-            <div class="success-badge">✓ ${this.pageTitle}</div>
-            <div class="detail-label" style="margin-top: 8px;">Template: ${this.templateName}</div>
-          </div>
         </div>
-
         <div class="actions">
-          <sp-button variant="secondary" size="s" ?disabled=${this.loading}>
+          <sp-button variant="secondary" size="s" @click=${() => this.dispatchEvent(new Event('refresh-author'))} ?disabled=${this.loading}>
             ${this.connected ? 'Refresh' : 'Connect'}
           </sp-button>
-          ${this.connected ? html` <sp-button variant="primary" size="s"> Push Changes </sp-button> ` : ''}
+          ${this.connected ? html` <sp-button variant="primary" size="s" ?disabled=${!this.canDeploy}
+            @click=${() => this.dispatchEvent(new Event('open-deploy'))}> Review &amp; Push Changes </sp-button> ` : ''}
         </div>
       </div>
     `;

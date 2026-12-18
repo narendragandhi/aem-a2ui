@@ -220,7 +220,7 @@ export class ContentWizard extends LitElement {
     :host {
       display: flex;
       flex-direction: column;
-      height: 100%;
+      height: auto;
       box-sizing: border-box;
       max-width: 800px;
       margin: 0 auto;
@@ -298,7 +298,7 @@ export class ContentWizard extends LitElement {
       display: flex;
       flex-direction: column;
       flex: 1;
-      overflow: hidden;
+      overflow: visible;
     }
 
     .step-title {
@@ -344,6 +344,7 @@ export class ContentWizard extends LitElement {
 
     /* Component Type Grid */
     .type-grid {
+      max-height: 360px;
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 12px;
@@ -1063,7 +1064,7 @@ export class ContentWizard extends LitElement {
       </div>
 
       <div class="asset-selection">
-        <label class="section-label">Select Image from Library (Optional)</label>
+        <label class="section-label">Select an optional sample image</label>
         <div class="asset-preview-container">
           ${
             this.selectedAsset
@@ -1098,7 +1099,7 @@ export class ContentWizard extends LitElement {
                     <div class="no-asset-icon">🖼</div>
                     <div class="no-asset-text">No image selected. Browse the asset library to choose one.</div>
                     <sp-button variant="accent" @click=${() => (this.showAssetBrowser = true)}>
-                      Browse Asset Library
+                      Browse Sample Library
                     </sp-button>
                   </div>
                 `

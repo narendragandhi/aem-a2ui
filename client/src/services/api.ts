@@ -254,11 +254,9 @@ class ApiService {
     createdBy: string,
     changeNote: string,
   ): Promise<{ id: string }> {
-    // Java ContentSuggestion stores SEO metadata as a JSON string.
-    const version = { ...content, seo: JSON.stringify(content.seo) };
     return this.fetch(`/reviews/content/${encodeURIComponent(contentId)}/versions`, {
       method: 'POST',
-      body: JSON.stringify({ content: version, createdBy, changeNote }),
+      body: JSON.stringify({ content, createdBy, changeNote }),
     });
   }
 

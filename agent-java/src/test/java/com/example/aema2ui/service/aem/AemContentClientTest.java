@@ -49,4 +49,18 @@ class AemContentClientTest {
             .isInstanceOf(RuntimeException.class)
             .hasMessageContaining("Failed to create page");
     }
+
+    @Test
+    void rejectsDraftWhenOnlyPageWasSaved() {
+        when(httpClient.isConnected()).thenReturn(true);
+        when(httpClient.get(anyString())).thenAnswer(call -> {
+            String path = call.getArgument(0);
+            String type = path.startsWith("/conf/") ? "cq:Template" :
+                path.startsWith("/apps/") ? "cq:Component" : "cq:Page";
+            return JsonNodeFactory.instance.objectNode().put("jcr:primaryType", type);
+        });
+        assertThatThrownBy(() -> client.createTeaserDraft("/content/wknd/us/en", Map.of("jcr:title", "Hiking")))
+            .hasMessageContaining("Draft read-back mismatch");
+        verify(httpClient).postForm(anyString(), anyMap());
+    }
 }

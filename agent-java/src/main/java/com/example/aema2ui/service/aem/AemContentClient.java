@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 
 /**
@@ -42,7 +44,7 @@ public class AemContentClient {
             String pagePath = parentPath + "/" + safeName;
 
             // Create page using Sling POST servlet
-            Map<String, String> formData = new HashMap<>();
+            Map<String, String> formData = new LinkedHashMap<>();
             formData.put("./jcr:primaryType", "cq:Page");
             formData.put("./jcr:content/jcr:primaryType", "cq:PageContent");
             formData.put("./jcr:content/jcr:title", pageName);
@@ -73,6 +75,77 @@ public class AemContentClient {
         } catch (Exception e) {
             log.error("Failed to create page: {}/{}", parentPath, pageName, e);
             throw new RuntimeException("Failed to create page: " + e.getMessage(), e);
+        }
+    }
+
+    public String createTeaserDraft(String parent, Map<String, Object> mapped) {
+        return createTeaserPage(parent, List.of(mapped));
+    }
+
+    /** Build one page in a single Sling request, then verify every authored component. */
+    public String createTeaserPage(String parent, List<Map<String, Object>> sections) {
+        String template = "/conf/wknd/settings/wcm/templates/landing-page-template";
+        if (!"cq:Page".equals(httpClient.get(parent + ".json").path("jcr:primaryType").asText())
+                || !"cq:Template".equals(httpClient.get(template + ".json").path("jcr:primaryType").asText())
+                || !"cq:Component".equals(httpClient.get("/apps/wknd/components/teaser.json").path("jcr:primaryType").asText())) {
+            throw new IllegalArgumentException("Missing WKND page, template or teaser");
+        }
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("sling:resourceType", "wknd/components/page");
+        props.put("jcr:title", sections.get(0).get("jcr:title"));
+        for (String container : java.util.List.of("root/", "root/container/")) {
+            props.put(container + "jcr:primaryType", "nt:unstructured");
+            props.put(container + "sling:resourceType", "wknd/components/container");
+            props.put(container + "layout", "responsiveGrid");
+        }
+        Map<String, Map<String, Object>> nodes = new LinkedHashMap<>();
+        for (int i = 0; i < sections.size(); i++) {
+            String node = "root/container/teaser" + (i == 0 ? "" : "_" + i);
+            Map<String, Object> teaser = teaserProperties(sections.get(i));
+            nodes.put(node, teaser);
+            if (teaser.containsKey("actionsEnabled")) {
+                String actions = node + "/actions/";
+                props.put(actions + "jcr:primaryType", "nt:unstructured");
+                props.put(actions + "item0/jcr:primaryType", "nt:unstructured");
+                props.put(actions + "item0/link", teaser.get("linkURL"));
+                props.put(actions + "item0/text", teaser.get("linkText"));
+            }
+            teaser.forEach((key, value) -> props.put(node + "/" + key, value));
+        }
+        String page = createPage(parent, "a2ui-" + UUID.randomUUID(), template, props);
+        nodes.forEach((node, teaser) -> verifyTeaser(page, node, teaser));
+        return page;
+    }
+
+    private Map<String, Object> teaserProperties(Map<String, Object> mapped) {
+        Map<String, Object> teaser = new HashMap<>(mapped);
+        teaser.put("jcr:primaryType", "nt:unstructured");
+        teaser.put("sling:resourceType", "wknd/components/teaser");
+        teaser.put("titleFromPage", "false");
+        teaser.put("descriptionFromPage", "false");
+        if (mapped.containsKey("subtitle")) teaser.put("pretitle", mapped.get("subtitle"));
+        if (!String.valueOf(mapped.get("fileReference")).startsWith("/content/dam/")) teaser.remove("fileReference");
+        String link = String.valueOf(mapped.get("linkURL"));
+        if (!link.matches("(?:https?://|/(?!/))[^\\s]+")) teaser.remove("linkURL");
+        boolean hasAction = teaser.containsKey("linkURL") && teaser.containsKey("linkText");
+        if (hasAction) {
+            teaser.put("actionsEnabled", "true");
+        }
+        return teaser;
+    }
+
+    private void verifyTeaser(String page, String node, Map<String, Object> teaser) {
+        JsonNode saved = httpClient.get(page + "/jcr:content/" + node + ".json");
+        for (var entry : teaser.entrySet()) {
+            if (!entry.getValue().equals(saved.path(entry.getKey()).asText())) {
+                throw new IllegalStateException("Draft read-back mismatch for " + entry.getKey() + " at " + page);
+            }
+        }
+        if (teaser.containsKey("actionsEnabled")) {
+            JsonNode action = httpClient.get(page + "/jcr:content/" + node + "/actions/item0.json");
+            if (!teaser.get("linkURL").equals(action.path("link").asText()) || !teaser.get("linkText").equals(action.path("text").asText())) {
+                throw new IllegalStateException("Draft action mismatch at " + page);
+            }
         }
     }
 

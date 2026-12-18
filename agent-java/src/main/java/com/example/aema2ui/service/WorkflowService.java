@@ -24,6 +24,7 @@ public class WorkflowService {
     private final AemConfig aemConfig;
     private final AemHttpClient aemHttpClient;
     private final AemWorkflowClient aemWorkflowClient;
+    private final ReviewService reviewService;
 
     private final Map<String, WorkflowInstance> workflows = new ConcurrentHashMap<>();
 
@@ -58,7 +59,7 @@ public class WorkflowService {
                 log.warn("Failed to load models from AEM, using defaults: {}", e.getMessage());
             }
         }
-        return defaultModels;
+        return aemConfig.isEnabled() ? List.of() : defaultModels;
     }
 
     /**
@@ -72,7 +73,7 @@ public class WorkflowService {
 
     /**
      * Submit content to a workflow.
-     * Uses real AEM workflow when connected, otherwise uses mock.
+     * Only explicitly disabled AEM integration permits a simulated run.
      */
     public WorkflowInstance submitToWorkflow(String contentId, String contentPath,
                                               String workflowModelId, String initiatedBy,
@@ -80,6 +81,17 @@ public class WorkflowService {
         WorkflowModel model = getWorkflowModel(workflowModelId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown workflow model: " + workflowModelId));
 
+        if (aemConfig.isEnabled() && (!isUsingRealAem() || contentPath == null || contentPath.isBlank())) {
+            throw new IllegalStateException("Connected Author and a deployed content path are required");
+        }
+        if (isUsingRealAem()) {
+            Object reviewId = metadata == null ? null : metadata.get("reviewId");
+            if (!(reviewId instanceof String id) || reviewService.getReview(id)
+                    .filter(review -> review.getStatus() == ReviewStatus.APPROVED)
+                    .filter(review -> review.getContentId().equals(contentId)).isEmpty()) {
+                throw new IllegalArgumentException("An approved review for this draft is required");
+            }
+        }
         // Try real AEM workflow submission
         if (isUsingRealAem() && contentPath != null) {
             try {
@@ -91,17 +103,20 @@ public class WorkflowService {
                 }
 
                 Map<String, Object> result = aemWorkflowClient.startWorkflow(
-                        model.getId(), // Use model path as ID
+                        model.getPath(),
                         contentPath,
                         workflowMetadata
                 );
 
+                if (!Boolean.TRUE.equals(result.get("success"))) {
+                    throw new IllegalStateException("Workflow submission was not acknowledged");
+                }
                 log.info("Started real AEM workflow for content: {}", contentPath);
 
                 // Create local tracking instance
                 return createLocalInstance(model, contentId, contentPath, initiatedBy, metadata, true);
             } catch (Exception e) {
-                log.warn("Failed to start real AEM workflow, falling back to mock: {}", e.getMessage());
+                throw new IllegalStateException("AEM workflow submission failed", e);
             }
         }
 

@@ -656,7 +656,7 @@ export class SeoDashboard extends LitElement {
   }
 
   private async analyzeBacklinks() {
-    const domain = this.targetUrl ? new URL(this.targetUrl).hostname : 'example.com';
+    const domain = this.targetUrl.split('://').pop()?.split('/')[0] || 'example.com';
 
     this.loading = { ...this.loading, backlinks: true };
     try {
@@ -682,7 +682,7 @@ export class SeoDashboard extends LitElement {
       <div class="dashboard">
         <div class="dashboard-header">
           <h3 class="dashboard-title">SEO Command Center</h3>
-          <p class="dashboard-subtitle">Comprehensive analysis: SERP, Backlinks, PageSpeed & Rich Results</p>
+          <p class="dashboard-subtitle">Sample SERP, backlink and PageSpeed data. Rich results use local validation.</p>
         </div>
 
         <div class="tabs">

@@ -280,7 +280,7 @@ export class VersionHistory extends LitElement {
     }
   }
 
-  private async loadVersionHistory() {
+  public async loadVersionHistory() {
     if (!this.contentId) return;
 
     this.loading = true;

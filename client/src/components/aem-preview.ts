@@ -1,3 +1,4 @@
+import { previewUrl } from '../lib/preview-url.js';
 import { LitElement, html, css } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { ContentSuggestion } from '../lib/types.js';
@@ -1145,11 +1146,11 @@ export class AemPreview extends LitElement {
           <div class="nav-component">
             <div class="nav-logo">Acme Corp</div>
             <nav class="nav-links">
-              <a href="#" class="nav-link">Products</a>
-              <a href="#" class="nav-link">Solutions</a>
-              <a href="#" class="nav-link">Pricing</a>
-              <a href="#" class="nav-link">About</a>
-              <a href="#" class="nav-link">Contact</a>
+              <span class="nav-link" title="Sample text in layout preview" style="cursor:default">Products</span>
+              <span class="nav-link" title="Sample text in layout preview" style="cursor:default">Solutions</span>
+              <span class="nav-link" title="Sample text in layout preview" style="cursor:default">Pricing</span>
+              <span class="nav-link" title="Sample text in layout preview" style="cursor:default">About</span>
+              <span class="nav-link" title="Sample text in layout preview" style="cursor:default">Contact</span>
             </nav>
           </div>
         `;
@@ -1173,7 +1174,7 @@ export class AemPreview extends LitElement {
             <div class="hero-content">
               <h1 class="hero-title">${content.title}</h1>
               <p class="hero-subtitle">${content.subtitle || content.description}</p>
-              <a href="${content.ctaUrl || '#'}" class="hero-cta">${content.cta || content.ctaText || 'Learn More'}</a>
+              <a href=${previewUrl(content.ctaUrl)} target="_blank" rel="noopener noreferrer" class="hero-cta">${content.cta || content.ctaText || 'Learn More'}</a>
             </div>
           </div>
         `;
@@ -1196,7 +1197,7 @@ export class AemPreview extends LitElement {
             <div class="teaser-content">
               <h2 class="teaser-title">${content.title}</h2>
               <p class="teaser-description">${content.description}</p>
-              <a href="${content.ctaUrl || '#'}" class="teaser-cta">${content.cta || content.ctaText || 'Read More'}</a>
+              <a href=${previewUrl(content.ctaUrl)} target="_blank" rel="noopener noreferrer" class="teaser-cta">${content.cta || content.ctaText || 'Read More'}</a>
             </div>
           </div>
         `;
@@ -1206,7 +1207,7 @@ export class AemPreview extends LitElement {
           <div class="cta-component">
             <h2 class="cta-title">${content.title}</h2>
             <p class="cta-description">${content.description}</p>
-            <a href="${content.ctaUrl || '#'}" class="cta-button">${content.cta || content.ctaText || 'Get Started'}</a>
+            <a href=${previewUrl(content.ctaUrl)} target="_blank" rel="noopener noreferrer" class="cta-button">${content.cta || content.ctaText || 'Get Started'}</a>
           </div>
         `;
 
@@ -1215,27 +1216,27 @@ export class AemPreview extends LitElement {
           <div class="footer-component">
             <div class="footer-section">
               <h4>PRODUCTS</h4>
-              <a href="#" class="footer-link">Enterprise</a>
-              <a href="#" class="footer-link">Small Business</a>
-              <a href="#" class="footer-link">Developers</a>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Enterprise</span>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Small Business</span>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Developers</span>
             </div>
             <div class="footer-section">
               <h4>COMPANY</h4>
-              <a href="#" class="footer-link">About Us</a>
-              <a href="#" class="footer-link">Careers</a>
-              <a href="#" class="footer-link">Press</a>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">About Us</span>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Careers</span>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Press</span>
             </div>
             <div class="footer-section">
               <h4>RESOURCES</h4>
-              <a href="#" class="footer-link">Documentation</a>
-              <a href="#" class="footer-link">Blog</a>
-              <a href="#" class="footer-link">Support</a>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Documentation</span>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Blog</span>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Support</span>
             </div>
             <div class="footer-section">
               <h4>LEGAL</h4>
-              <a href="#" class="footer-link">Privacy Policy</a>
-              <a href="#" class="footer-link">Terms of Service</a>
-              <a href="#" class="footer-link">Cookie Policy</a>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Privacy Policy</span>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Terms of Service</span>
+              <span class="footer-link" title="Sample text in layout preview" style="cursor:default">Cookie Policy</span>
             </div>
           </div>
         `;
@@ -1272,7 +1273,7 @@ export class AemPreview extends LitElement {
               ${
                   content.cta || content.ctaText
                     ? html`
-                        <a href="${content.ctaUrl || '#'}" class="teaser-cta">${content.cta || content.ctaText}</a>
+                        <a href=${previewUrl(content.ctaUrl)} target="_blank" rel="noopener noreferrer" class="teaser-cta">${content.cta || content.ctaText}</a>
                       `
                     : ''
                 }
@@ -1325,9 +1326,9 @@ export class AemPreview extends LitElement {
             <h2 class="teaser-title">${content.title || 'Share this page'}</h2>
             <p class="teaser-description">${content.description || ''}</p>
             <div class="social-share-buttons">
-              <a href="#" class="social-share-button facebook">Facebook</a>
-              <a href="#" class="social-share-button twitter">Twitter</a>
-              <a href="#" class="social-share-button linkedin">LinkedIn</a>
+              <span class="social-share-button facebook" title="Sample text in layout preview" style="cursor:default">Facebook</span>
+              <span class="social-share-button twitter" title="Sample text in layout preview" style="cursor:default">Twitter</span>
+              <span class="social-share-button linkedin" title="Sample text in layout preview" style="cursor:default">LinkedIn</span>
             </div>
           </div>
         `;
@@ -1387,7 +1388,7 @@ export class AemPreview extends LitElement {
               <p class="teaser-description">${content.description}</p>
               ${
                 content.cta || content.ctaText
-                  ? html` <a href="${content.ctaUrl || '#'}" class="teaser-cta">${content.cta || content.ctaText}</a> `
+                  ? html` <a href=${previewUrl(content.ctaUrl)} target="_blank" rel="noopener noreferrer" class="teaser-cta">${content.cta || content.ctaText}</a> `
                   : ''
               }
             </div>

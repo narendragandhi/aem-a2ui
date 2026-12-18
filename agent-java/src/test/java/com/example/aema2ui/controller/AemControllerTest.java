@@ -110,4 +110,24 @@ class AemControllerTest {
         assertThat(response.getBody()).containsEntry("success", true);
         assertThat(response.getBody()).doesNotContainKey("validation");
     }
+
+    @Test
+    void deployRejectsNonSitePathsBeforeWriting() {
+        var draft = ContentSuggestion.builder().title("New draft").build();
+        for (String parent : java.util.List.of("/apps/site", "/content/wknd/../dam", "/content/wknd/en?x=y")) {
+            var response = controller.deployComponent(new AemController.DraftRequest(parent, draft));
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        org.mockito.Mockito.verifyNoInteractions(aemContentClient);
+    }
+
+    @Test
+    void deployNeverReportsSuccessForFailedVerification() {
+        when(aemHttpClient.isConnected()).thenReturn(true);
+        when(aemContentClient.createTeaserDraft(anyString(), anyMap())).thenThrow(new IllegalStateException());
+        var draft = ContentSuggestion.builder().title("New draft").componentType("hero").build();
+        var response = controller.deployComponent(new AemController.DraftRequest("/content/wknd/us/en", draft));
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+        assertThat(response.getBody()).doesNotContainKey("success");
+    }
 }

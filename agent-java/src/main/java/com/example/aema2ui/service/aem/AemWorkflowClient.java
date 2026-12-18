@@ -189,10 +189,10 @@ public class AemWorkflowClient {
      */
     private WorkflowModel parseWorkflowModel(JsonNode node) {
         try {
-            String path = getTextValue(node, "path", null);
+            String path = getTextValue(node, "path", getTextValue(node, "uri", null));
             if (path == null) return null;
 
-            String title = getTextValue(node, "title", path);
+            String title = getTextValue(node, "title", path.substring(path.lastIndexOf('/') + 1).replace('_', ' '));
             String description = getTextValue(node, "description", "");
 
             // Map AEM workflow model to our WorkflowModel

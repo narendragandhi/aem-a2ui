@@ -453,9 +453,9 @@ public class StreamingContentService {
                 emitEvent(emitter, INTERRUPT_REQUESTED, Map.of(
                     "runId", runId, "interruptId", interruptId, "type", "approval",
                     "title", "Review Generated Content",
-                    "description", "Please review the content before publishing to AEM.",
+                    "description", "Simulated review only. No content is published.",
                     "options", java.util.List.of(
-                        Map.of("id", "approve", "label", "Approve & Publish", "style", "primary"),
+                        Map.of("id", "approve", "label", "Simulated approval", "style", "primary"),
                         Map.of("id", "reject", "label", "Reject", "style", "danger")
                     ),
                     "content", content
@@ -466,7 +466,7 @@ public class StreamingContentService {
                 emitEvent(emitter, INTERRUPT_RESOLVED, Map.of(
                     "runId", runId, "interruptId", interruptId, "resolution", "approve",
                     "resolvedBy", "demo-auto",
-                    "note", "Demo stream auto-approves; interactive approval is enforced by the client"
+                    "note", "Simulated event only. Actual draft approval uses the review panel."
                 ));
 
                 emitEvent(emitter, STEP_FINISHED, Map.of(
@@ -575,7 +575,9 @@ public class StreamingContentService {
                 String prompt = AemContentAgent.BRAND_GUIDELINES + "\n\nGenerate " + userInput +
                     " content. Reply ONLY with JSON: {\"title\":\"...\",\"subtitle\":\"...\",\"description\":\"...\",\"ctaText\":\"...\",\"ctaUrl\":\"/...\",\"imageUrl\":\"...\",\"componentType\":\"...\"}";
                 ContentSuggestion result = llmService.generateObject(prompt, ContentSuggestion.class);
-                if (result != null) {
+                if (result != null && result.getTitle() != null && !result.getTitle().isBlank()) {
+                    if (result.getComponentType() == null) result.setComponentType("teaser");
+                    if (result.getDescription() == null) result.setDescription("");
                     return new Draft(result, "llm");
                 }
                 log.warn("LLM returned no content; falling back to templates");

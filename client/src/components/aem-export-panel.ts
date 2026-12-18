@@ -249,11 +249,12 @@ export class AemExportPanel extends LitElement {
   `;
 
   @property({ type: Object }) content: ContentSuggestion | null = null;
-  @property({ type: String }) aemUrl = 'http://localhost:4502';
+  @property({ type: String }) aemUrl = 'http://localhost:10003';
   @property({ type: Boolean }) aemConnected = false;
 
   @state() private activeTab: ExportFormat = 'jcr';
-  @state() private deployPath = '/content/aem-component-factory/us/en/generated';
+  @state() private deployPath = '/content/wknd/us/en';
+  @state() private editorUrl = '';
   @state() private deployStatus: 'idle' | 'deploying' | 'success' | 'error' = 'idle';
   @state() private deployMessage = '';
   @state() private copied = false;
@@ -336,12 +337,15 @@ export class AemExportPanel extends LitElement {
               }
             </div>
 
+            <p>Create a new WKND draft page with a teaser. This does not publish, install code or upload external images.</p>
+            <label for="deploy-parent">Parent page</label>
             <div class="path-input">
               <input
                 type="text"
+                id="deploy-parent" ?disabled=${this.deployStatus === 'deploying'}
                 .value=${this.deployPath}
                 @input=${(e: Event) => (this.deployPath = (e.target as HTMLInputElement).value)}
-                placeholder="/content/site/page"
+                placeholder="/content/wknd/us/en"
               />
             </div>
 
@@ -359,6 +363,7 @@ export class AemExportPanel extends LitElement {
                     <div class="status-message ${this.deployStatus}">
                       ${this.deployStatus === 'success' ? '✓' : this.deployStatus === 'error' ? '✗' : 'ℹ️'}
                       ${this.deployMessage}
+                      ${this.editorUrl ? html`<a href=${this.editorUrl} target="_blank" rel="noopener">Open draft in Author</a>` : ''}
                     </div>
                   `
                 : ''
@@ -449,44 +454,40 @@ export class AemExportPanel extends LitElement {
     }
   }
 
+  focusDeployment() {
+    const field = this.shadowRoot?.querySelector<HTMLInputElement>('#deploy-parent');
+    field?.scrollIntoView({ block: 'center' });
+    field?.focus({ preventScroll: true });
+  }
+
+  protected willUpdate(changes: Map<string, unknown>) {
+    if ((changes.has('content') || changes.has('deployPath')) && this.deployStatus !== 'deploying') {
+      this.editorUrl = '';
+      this.deployStatus = 'idle';
+    }
+  }
+
   private async deployToAem() {
-    if (!this.content || !this.aemConnected) return;
-
+    if (!this.content || !this.aemConnected || this.deployStatus === 'deploying') return;
+    const content = this.content;
     this.deployStatus = 'deploying';
-    this.deployMessage = 'Deploying to AEM...';
-
+    this.editorUrl = '';
+    this.deployMessage = 'Creating and verifying the draft…';
     try {
-      const jcrContent = contentToJcr(this.content, {
-        pagePath: this.deployPath,
-        includeActions: true,
-      });
-
-      // POST to AEM
-      const response = await fetch(`${this.aemUrl}/api/aem/content`, {
+      const response = await fetch(`${this.aemUrl}/aem/components/deploy`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          path: `${this.deployPath}/${this.content.title?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'component'}`,
-          content: jcrContent,
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ parentPath: this.deployPath.trim(), suggestion: content }),
       });
-
-      if (response.ok) {
-        this.deployStatus = 'success';
-        this.deployMessage = `Successfully deployed to ${this.deployPath}`;
-        logger.info('Deployed to AEM', 'Export', { path: this.deployPath });
-
-        this.dispatchEvent(
-          new CustomEvent('deployed', {
-            detail: { path: this.deployPath, content: this.content },
-            bubbles: true,
-            composed: true,
-          }),
-        );
-      } else {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      const data = await response.json();
+      if (!response.ok || !data.success || !data.path || !data.aemUrl) {
+        throw new Error(data.error || 'Author did not confirm deployment');
+      }
+      this.deployStatus = 'success';
+      this.deployMessage = `Verified draft at ${data.path} `;
+      this.editorUrl = data.aemUrl;
+      if (this.content === content) {
+        this.dispatchEvent(new CustomEvent('deployed', { detail: { path: data.path, content } }));
       }
     } catch (error) {
       this.deployStatus = 'error';

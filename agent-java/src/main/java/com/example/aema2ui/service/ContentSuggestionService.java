@@ -102,14 +102,18 @@ public class ContentSuggestionService {
                 String prompt = AemContentAgent.BRAND_GUIDELINES + "\n\nGenerate " + userInput +
                     " content. Reply ONLY with JSON: {\"title\":\"...\",\"subtitle\":\"...\",\"description\":\"...\",\"ctaText\":\"...\",\"ctaUrl\":\"/...\",\"imageUrl\":\"...\",\"componentType\":\"...\"}";
                 ContentSuggestion result = llmService.generateObject(prompt, ContentSuggestion.class);
-                if (result != null) {
+                if (result != null && result.getTitle() != null && !result.getTitle().isBlank()) {
+                    if (result.getDescription() == null) result.setDescription("");
+                    result.setGenerationSource("llm");
                     return result;
                 }
             } catch (Exception e) {
                 log.warn("LLM invocation failed, falling back to templates: {}", e.getMessage());
             }
         }
-        return contentAgent.generateTemplateContent(userInput, null);
+        ContentSuggestion draft = contentAgent.generateTemplateContent(userInput, null);
+        draft.setGenerationSource(llmService.isEnabled() ? "template-fallback" : "template");
+        return draft;
     }
 
     /**

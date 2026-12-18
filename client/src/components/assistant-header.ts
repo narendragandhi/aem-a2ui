@@ -110,6 +110,7 @@ export class AssistantHeader extends LitElement {
           AEM Component Factory
         </h1>
         <div class="agent-selector">
+          <a href="?campaign=1" style="color:inherit;font-weight:600">Campaign studio ↗</a>
           <select @change=${this.handleAgentChange}>
             ${this.agents.map(
               (agent) => html`
